@@ -25,6 +25,7 @@
       --success: #10b981;
       --success-light: #d1fae5;
       --danger: #ef4444;
+      --danger-hover: #dc2626;
       --danger-light: #fee2e2;
       --text-main: #1e293b;
       --text-sub: #64748b;
@@ -57,7 +58,7 @@
     .app-container {
       max-width: 680px;
       margin: 0 auto;
-      padding: 16px 16px 104px;
+      padding: 16px 16px 112px;
     }
 
     .screen {
@@ -148,6 +149,16 @@
       background: linear-gradient(135deg, #f59e0b, #ea580c);
       color: #fff;
       box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+    }
+
+    .btn-danger-outline {
+      background: #fff;
+      color: var(--danger);
+      border: 1.5px solid #fca5a5;
+    }
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--danger-light);
+      border-color: var(--danger);
     }
 
     .btn-outline {
@@ -785,6 +796,11 @@
       border-radius: 999px;
     }
 
+    .host-admin-card {
+      background: #fff8f8;
+      border-color: #fecaca;
+    }
+
     .sticky-footer {
       position: fixed;
       bottom: 0;
@@ -819,7 +835,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
       margin-bottom: 8px;
+    }
+
+    .game-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .round-pill {
@@ -1552,6 +1575,14 @@
         <ul id="waiting-member-list" class="member-list"></ul>
       </div>
 
+      <!-- ホスト専用：ルーム削除（設定やり直し用） -->
+      <div id="waiting-host-delete-box" class="card host-admin-card hidden">
+        <p class="hint-text mb-xs">ルール設定をやり直したい場合は、ルームを削除してロビーに戻れます。</p>
+        <button id="btn-delete-room-waiting" class="btn btn-danger-outline btn-sm full-width">
+          🗑️ ルームを削除してロビーに戻る
+        </button>
+      </div>
+
       <div class="sticky-footer">
         <button id="btn-start-game" class="btn btn-primary btn-lg full-width">
           🎮 このメンバーでゲーム開始！
@@ -1568,7 +1599,10 @@
         <div class="game-header-top">
           <span id="game-round-badge" class="round-pill">第 1 / 8 問</span>
           <span id="game-timer-badge" class="timer-pill hidden">⏱️ 01:30</span>
-          <button id="btn-open-scoreboard" class="btn btn-outline btn-xs">📊 スコア表</button>
+          <div class="game-header-actions">
+            <button id="btn-open-scoreboard" class="btn btn-outline btn-xs">📊 スコア表</button>
+            <button id="btn-delete-room-game" class="btn btn-danger-outline btn-xs hidden">🗑️ ルーム削除</button>
+          </div>
         </div>
         <div id="game-mode-banner" class="mode-banner">
           朝までそれ正解（通常モード）
@@ -1782,7 +1816,6 @@
         ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
         : null;
 
-      // 抽選用ひらがな（44文字フォールバック）
       const DEFAULT_HIRAGANA_LIST = [
         "あ","い","う","え","お",
         "か","き","く","け","こ",
@@ -2116,6 +2149,7 @@
         playerId: "",
         nickname: "",
         isHost: false,
+        isDeletingRoom: false,
         settings: {
           rounds: 8,
           mode: "normal",
@@ -2134,9 +2168,7 @@
         selectedVotes: new Set(),
         history: [],
         realtimeChannel: null,
-        pollTimer: null,
-        roundTimerInterval: null,
-        roundRemainingSec: 0
+        pollTimer: null
       };
 
       function switchLobbyTab(tab) {
@@ -2220,11 +2252,50 @@
           clearInterval(onlineState.pollTimer);
           onlineState.pollTimer = null;
         }
-        if (onlineState.roundTimerInterval) {
-          clearInterval(onlineState.roundTimerInterval);
-          onlineState.roundTimerInterval = null;
-        }
       }
+
+      // ホストによるルーム削除共通処理
+      async function deleteRoomAsHost(contextLabel = "ルーム削除") {
+        if (!onlineState.isHost || !onlineState.roomId) return;
+        const ok = await showConfirm(
+          contextLabel,
+          "ルームを削除してロビーに戻りますか？参加中のメンバーもロビーへ戻ります。"
+        );
+        if (!ok) return;
+
+        onlineState.isDeletingRoom = true;
+        cleanupSubscriptions();
+
+        if (supabaseClient) {
+          const { error } = await supabaseClient
+            .from("rooms")
+            .delete()
+            .eq("id", onlineState.roomId);
+          if (error) {
+            onlineState.isDeletingRoom = false;
+            subscribeRoomRealtime(onlineState.roomId);
+            alert("ルームの削除に失敗しました: " + error.message);
+            return;
+          }
+        }
+
+        const savedNick = onlineState.nickname;
+        onlineState.roomId = "";
+        onlineState.playerId = "";
+        onlineState.isHost = false;
+        onlineState.players = [];
+        onlineState.history = [];
+        onlineState.phase = "waiting";
+        clearSession();
+
+        $("online-nickname").value = savedNick;
+        onlineState.isDeletingRoom = false;
+        showScreen("screen-lobby");
+        switchLobbyTab("create");
+      }
+
+      $("btn-delete-room-waiting").onclick = () => deleteRoomAsHost("ルーム削除（待機中）");
+      $("btn-delete-room-game").onclick = () => deleteRoomAsHost("ルーム削除（対戦中）");
 
       // ルーム作成
       $("btn-create-room-submit").onclick = async () => {
@@ -2318,7 +2389,6 @@
           alert("ルームIDを正しく入力してください！");
           return;
         }
-
         if (!supabaseClient) {
           alert("Supabaseクライアントが初期化されていません。");
           return;
@@ -2388,7 +2458,7 @@
           .single();
 
         if (!roomData) {
-          alert("前回のルームは終了したか存在しません。");
+          alert("前回のルームは削除されたか存在しません。");
           clearSession();
           return;
         }
@@ -2398,7 +2468,6 @@
         onlineState.isHost = Boolean(sessionData.isHost);
         onlineState.playerId = sessionData.playerId;
 
-        // 自分がplayersテーブルに居なければ再登録
         const { data: existing } = await supabaseClient
           .from("players")
           .select("id")
@@ -2431,21 +2500,31 @@
 
       // DBから最新のルーム＆参加者状態を取得して画面反映
       async function syncRoomFromDb() {
-        if (!supabaseClient || !onlineState.roomId) return;
+        if (!supabaseClient || !onlineState.roomId || onlineState.isDeletingRoom) return;
 
-        const { data: room } = await supabaseClient
+        const { data: room, error: roomErr } = await supabaseClient
           .from("rooms")
           .select("*")
           .eq("id", onlineState.roomId)
           .single();
+
+        // ホストによってルームが削除された場合
+        if (roomErr || !room) {
+          cleanupSubscriptions();
+          clearSession();
+          onlineState.roomId = "";
+          onlineState.players = [];
+          alert("ホストによってルームが削除されました。ロビーに戻ります。");
+          showScreen("screen-lobby");
+          switchLobbyTab("join");
+          return;
+        }
 
         const { data: players } = await supabaseClient
           .from("players")
           .select("*")
           .eq("room_id", onlineState.roomId)
           .order("joined_at", { ascending: true });
-
-        if (!room) return;
 
         const prevPhase = onlineState.phase;
         const prevRound = onlineState.currentRound;
@@ -2473,13 +2552,11 @@
         const me = onlineState.players.find(p => p.id === onlineState.playerId);
         if (me) {
           onlineState.isHost = me.isHost;
-          // 自分の投票選択をDBと同期
           if (onlineState.phase === "judge") {
             onlineState.selectedVotes = new Set(me.selectedVotes);
           }
         }
 
-        // ラウンドが変わったら入力欄をクリア
         if (prevRound !== onlineState.currentRound || (prevPhase === "char_input" && onlineState.phase === "answer_input")) {
           $("my-answer-input").value = "";
           $("my-answer-submitted-msg").classList.add("hidden");
@@ -2526,7 +2603,6 @@
           )
           .subscribe();
 
-        // Realtimeイベント取りこぼし防止の軽量ポーリング（2.5秒ごと）
         onlineState.pollTimer = setInterval(() => {
           syncRoomFromDb();
         }, 2500);
@@ -2584,6 +2660,7 @@
           list.appendChild(li);
         });
 
+        $("waiting-host-delete-box").classList.toggle("hidden", !onlineState.isHost);
         $("btn-start-game").classList.toggle("hidden", !onlineState.isHost);
         $("waiting-guest-msg").classList.toggle("hidden", onlineState.isHost);
       }
@@ -2636,7 +2713,6 @@
         const ok = await showConfirm("ゲーム開始", `全${onlineState.settings.rounds}問でゲームを開始しますか？`);
         if (!ok) return;
 
-        // 全員スコア0リセット
         if (supabaseClient) {
           await supabaseClient
             .from("players")
@@ -2657,7 +2733,6 @@
       async function setupRoundInDb(roundNum, existingHistory) {
         if (!supabaseClient) return;
 
-        // ターゲットモード（1問交代）の親設定
         if (onlineState.settings.mode === "target" && onlineState.settings.parentRule === "rotate") {
           const parentIdx = (roundNum - 1) % onlineState.players.length;
           for (let i = 0; i < onlineState.players.length; i++) {
@@ -2735,6 +2810,8 @@
 
       function updateGameHeader() {
         $("game-round-badge").textContent = `第 ${onlineState.currentRound} / ${onlineState.settings.rounds} 問`;
+        $("btn-delete-room-game").classList.toggle("hidden", !onlineState.isHost);
+
         const banner = $("game-mode-banner");
         if (onlineState.settings.mode === "target") {
           const parent = onlineState.players.find(p => p.isParent);
@@ -2779,7 +2856,6 @@
         }
       }
 
-      // ひらがな手動入力確定
       $("btn-online-confirm-char").onclick = async () => {
         const val = $("online-manual-char-input").value.trim();
         if (!val || !isHiragana(val)) {
@@ -2804,7 +2880,6 @@
         }
       };
 
-      // ホスト自由お題変更
       $("btn-host-custom-question").onclick = () => $("game-custom-question-box").classList.remove("hidden");
       $("btn-game-custom-cancel").onclick = () => $("game-custom-question-box").classList.add("hidden");
       $("btn-game-custom-apply").onclick = async () => {
@@ -2843,7 +2918,6 @@
         }
       };
 
-      // 回答送信
       $("btn-submit-answer").onclick = async () => {
         const val = $("my-answer-input").value.trim();
         if (!val) {
@@ -2864,7 +2938,6 @@
         $("my-answer-submitted-msg").classList.remove("hidden");
         await syncRoomFromDb();
 
-        // 全員回答完了したら個別オープンフェーズへ移行（ホストまたは全員完了検知側が更新）
         if (onlineState.players.length > 0 && onlineState.players.every(p => p.status === "done")) {
           await supabaseClient
             .from("rooms")
@@ -2906,7 +2979,6 @@
 
         $("host-force-open-box").classList.toggle("hidden", !(onlineState.phase === "open_cards" && onlineState.isHost && !allOpened));
 
-        // 直近ラウンドの正解ID一覧
         const latestHist = onlineState.history[onlineState.history.length - 1];
         const winnerIds = new Set(
           (onlineState.phase === "round_result" && latestHist && Array.isArray(latestHist.winnerIds))
@@ -2998,7 +3070,6 @@
           : "➡️ 次の問題へ進む";
       }
 
-      // 自分の回答オープン
       $("btn-open-my-answer").onclick = async () => {
         const ok = await showConfirm("回答オープン確認", "自分の回答を全員にオープンしますか？");
         if (!ok || !supabaseClient) return;
@@ -3020,7 +3091,6 @@
         }
       };
 
-      // ホスト一斉オープン
       $("btn-host-force-open").onclick = async () => {
         if (!onlineState.isHost || !supabaseClient) return;
         const ok = await showConfirm("全員一斉オープン", "まだ開いていない全員の回答を一斉にオープンしますか？");
@@ -3039,7 +3109,6 @@
         await syncRoomFromDb();
       };
 
-      // カード内リアクション＆投票選択
       $("answers-card-grid").onclick = async (e) => {
         if (!supabaseClient) return;
 
@@ -3083,7 +3152,6 @@
         }
       };
 
-      // 投票／親の正解決定
       $("btn-confirm-judge").onclick = async () => {
         if (!supabaseClient) return;
         if (onlineState.selectedVotes.size === 0) {
@@ -3096,7 +3164,6 @@
         const isTargetMode = onlineState.settings.mode === "target";
         const me = onlineState.players.find(p => p.id === onlineState.playerId);
 
-        // ターゲットモードは親の選択で即時確定／通常モードは自分の投票を保存し全員揃うかホスト確定で集計
         if (isTargetMode && me && me.isParent) {
           await finalizeRoundScoring(Array.from(onlineState.selectedVotes));
         } else {
@@ -3108,7 +3175,6 @@
 
           await syncRoomFromDb();
 
-          // 通常モード：全員が投票済みなら集計確定（ホストが操作する場合は未投票でも集計可能にする）
           const allVoted = onlineState.players.every(p => p.selectedVotes.length > 0);
           if (allVoted || onlineState.isHost) {
             const voteCounts = new Map();
@@ -3163,7 +3229,6 @@
           winners
         };
 
-        // 同一ラウンドの重複追加防止
         const filteredHist = onlineState.history.filter(h => h.round !== onlineState.currentRound);
         const nextHistory = [...filteredHist, newEntry];
 
@@ -3179,7 +3244,6 @@
         await syncRoomFromDb();
       }
 
-      // 次の問題へ ／ 最終結果へ
       $("btn-next-round").onclick = async () => {
         if (!onlineState.isHost || !supabaseClient) return;
         if (onlineState.currentRound >= onlineState.settings.rounds) {
@@ -3193,7 +3257,6 @@
         }
       };
 
-      // 途中経過スコアボードモーダル
       $("btn-open-scoreboard").onclick = () => {
         const list = $("modal-score-list");
         list.innerHTML = "";
