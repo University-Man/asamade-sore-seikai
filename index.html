@@ -1,0 +1,2858 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>朝まで〇〇正解 - オンライン＆オフライン対応パーティーゲーム</title>
+  <!-- QRコード生成用ライブラリ（CDN） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Supabase JSクライアント -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* ==========================================================================
+       ベース設定・カラー変数
+    ========================================================================== */
+    :root {
+      --bg-color: #f4f6fb;
+      --surface-color: #ffffff;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-light: #eef2ff;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --accent-light: #fef3c7;
+      --success: #10b981;
+      --success-light: #d1fae5;
+      --danger: #ef4444;
+      --danger-light: #fee2e2;
+      --text-main: #1e293b;
+      --text-sub: #64748b;
+      --border-color: #e2e8f0;
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 6px 16px rgba(15, 23, 42, 0.1);
+      --radius-md: 14px;
+      --radius-lg: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .app-container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px 16px 96px;
+    }
+
+    .screen {
+      display: none;
+      animation: fadeIn 0.22s ease-out;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       共通パーツ（カード・ボタン・フォーム）
+    ========================================================================== */
+    .card {
+      background: var(--surface-color);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .card-header-flex {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .nav-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding: 4px 0;
+    }
+
+    .nav-header h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .spacer {
+      width: 72px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-weight: 700;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 0.95rem;
+      padding: 11px 16px;
+      text-decoration: none;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-accent {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text-main);
+      border: 1.5px solid var(--border-color);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-sub);
+    }
+    .btn-ghost:hover {
+      background: rgba(15, 23, 42, 0.05);
+      color: var(--text-main);
+    }
+
+    .btn-link {
+      background: none;
+      color: var(--primary);
+      text-decoration: underline;
+      font-size: 0.9rem;
+    }
+
+    .btn-lg {
+      padding: 14px 20px;
+      font-size: 1.05rem;
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      border-radius: 10px;
+    }
+
+    .btn-xs {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+    }
+
+    .full-width {
+      width: 100%;
+    }
+
+    .mt-xs { margin-top: 6px; }
+    .mt-sm { margin-top: 10px; }
+    .mt-md { margin-top: 16px; }
+    .mb-xs { margin-bottom: 6px; }
+    .mb-sm { margin-bottom: 10px; }
+
+    .form-row {
+      margin-bottom: 14px;
+    }
+    .form-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .form-row > label,
+    .required-label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+
+    .input-text,
+    .input-select,
+    .input-number {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border-color);
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #fff;
+      color: var(--text-main);
+      transition: border-color 0.15s;
+    }
+
+    .input-text:focus,
+    .input-select:focus,
+    .input-number:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .input-number {
+      width: 72px;
+      text-align: center;
+      padding: 8px;
+    }
+
+    .char-single-input {
+      width: 76px;
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 800;
+      padding: 8px;
+    }
+
+    .inline-input-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .inline-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      justify-content: flex-end;
+    }
+
+    .toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .toggle-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-color);
+      background: #f8fafc;
+      color: var(--text-sub);
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .toggle-btn.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .hint-text {
+      font-size: 0.82rem;
+      color: var(--text-sub);
+    }
+
+    .waiting-text {
+      text-align: center;
+      color: var(--text-sub);
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 8px 0;
+    }
+
+    /* ==========================================================================
+       0. トップ画面
+    ========================================================================== */
+    .top-header {
+      text-align: center;
+      padding: 24px 0 20px;
+    }
+
+    .badge-sub {
+      display: inline-block;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .main-title {
+      font-size: 2.1rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .highlight-text {
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 0 8px;
+      border-radius: 10px;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--text-sub);
+    }
+
+    .reconnect-card {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .badge-warning {
+      display: inline-block;
+      background: #f59e0b;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+    }
+
+    .reconnect-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mode-select-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .mode-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      text-align: left;
+      background: var(--surface-color);
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 20px 18px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.18s ease;
+    }
+
+    .mode-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .mode-icon {
+      font-size: 2.2rem;
+      flex-shrink: 0;
+    }
+
+    .mode-content h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+      color: var(--text-main);
+    }
+
+    .mode-content p {
+      font-size: 0.84rem;
+      color: var(--text-sub);
+      line-height: 1.4;
+    }
+
+    .mode-card .arrow {
+      margin-left: auto;
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .top-footer {
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    /* ==========================================================================
+       1. オフラインお題メーカー画面
+    ========================================================================== */
+    .manual-char-box {
+      background: #f8fafc;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+
+    .question-display-card {
+      text-align: center;
+      border: 2px solid var(--primary-light);
+      background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+    }
+
+    .question-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .badge-genre {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    .count-text {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      font-weight: 700;
+    }
+
+    .question-main-text {
+      font-size: 1.35rem;
+      font-weight: 900;
+      line-height: 1.55;
+      padding: 20px 10px;
+      min-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-main);
+    }
+
+    .question-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .custom-question-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+      text-align: left;
+    }
+
+    /* タイマー */
+    .timer-display {
+      font-size: 2.6rem;
+      font-weight: 900;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      padding: 8px 0 12px;
+      color: var(--text-main);
+    }
+
+    .timer-display.time-up {
+      color: var(--danger);
+      animation: pulse 0.8s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { opacity: 1; }
+      to { opacity: 0.45; }
+    }
+
+    .status-pill {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--text-sub);
+    }
+
+    .timer-settings {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .time-input-pair {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .timer-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* 簡易スコアメモ */
+    .offline-score-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .offline-score-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+    }
+
+    .offline-player-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .offline-score-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .offline-score-val {
+      font-size: 1.15rem;
+      font-weight: 900;
+      min-width: 36px;
+      text-align: center;
+      color: var(--primary);
+    }
+
+    /* ==========================================================================
+       2. ロビー・待機ルーム画面
+    ========================================================================== */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border-color);
+      background: #fff;
+      font-weight: 800;
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .range-with-val {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .range-with-val input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+    }
+
+    .val-badge {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
+      min-width: 54px;
+      text-align: center;
+    }
+
+    .radio-card-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .radio-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .radio-card:has(input:checked) {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .radio-card input {
+      margin-top: 4px;
+      accent-color: var(--primary);
+    }
+
+    .radio-card-body strong {
+      display: block;
+      font-size: 0.95rem;
+      margin-bottom: 2px;
+    }
+
+    .radio-card-body span {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-sub);
+    }
+
+    .sub-settings-box {
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border-color);
+    }
+
+    .room-id-input {
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-align: center;
+      font-size: 1.25rem;
+    }
+
+    /* 待機ルーム */
+    .invite-card {
+      text-align: center;
+      background: linear-gradient(135deg, #eef2ff 0%, #ffffff 100%);
+    }
+
+    .room-code-box {
+      margin-bottom: 12px;
+    }
+
+    .label-sm {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .room-code-text {
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      color: var(--primary);
+    }
+
+    .invite-buttons {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .rule-badge-list {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .rule-badge-list li {
+      background: #f1f5f9;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .member-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .member-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-color);
+    }
+
+    .member-item.is-parent {
+      border-color: var(--accent);
+      background: var(--accent-light);
+    }
+
+    .member-badges {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tag-host {
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .tag-parent {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .badge-count {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .sticky-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border-color);
+      padding: 12px 16px;
+      z-index: 40;
+    }
+
+    .sticky-footer > * {
+      max-width: 680px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* ==========================================================================
+       4. ラウンド進行画面（Phase A〜E）
+    ========================================================================== */
+    .game-header {
+      background: var(--surface-color);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .game-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .round-pill {
+      font-weight: 900;
+      font-size: 0.92rem;
+      color: var(--primary);
+    }
+
+    .timer-pill {
+      background: #fee2e2;
+      color: var(--danger);
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mode-banner {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .mode-banner.target-active {
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      color: #92400e;
+    }
+
+    .phase-badge {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .char-pill {
+      background: var(--accent-light);
+      color: #b45309;
+      font-weight: 900;
+      font-size: 0.9rem;
+      padding: 4px 12px;
+      border-radius: 8px;
+    }
+
+    .status-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .status-chip {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--text-sub);
+    }
+
+    .status-chip.done {
+      background: var(--success-light);
+      color: #065f46;
+    }
+
+    .answer-input-lg {
+      font-size: 1.15rem;
+      font-weight: 700;
+      padding: 14px;
+    }
+
+    .warning-banner {
+      background: var(--danger-light);
+      color: #b91c1c;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+
+    .submitted-msg {
+      color: var(--success);
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    .question-mini-card {
+      background: #fff;
+      border-left: 5px solid var(--primary);
+    }
+
+    .question-mini-text {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .instruction-text {
+      font-size: 0.82rem;
+      color: var(--text-sub);
+    }
+
+    .my-open-card {
+      background: #fffbeb;
+      border: 2px solid #f59e0b;
+    }
+
+    .my-answer-preview {
+      margin-bottom: 10px;
+    }
+
+    .my-answer-preview strong {
+      font-size: 1.1rem;
+      color: var(--text-main);
+    }
+
+    .lock-hint {
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #b45309;
+      margin-top: 8px;
+    }
+
+    /* 回答カードグリッド */
+    .answers-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 520px) {
+      .answers-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .answer-card {
+      background: #fff;
+      border: 2px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .answer-card.face-down {
+      background: repeating-linear-gradient(
+        45deg,
+        #f8fafc,
+        #f8fafc 10px,
+        #f1f5f9 10px,
+        #f1f5f9 20px
+      );
+      border-style: dashed;
+    }
+
+    .answer-card.is-parent-card {
+      border-color: var(--accent);
+    }
+
+    .answer-card.selected-vote {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
+    }
+
+    .answer-card.winner-card {
+      border-color: #f59e0b;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.22);
+    }
+
+    .answer-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+
+    .answer-card-body {
+      font-size: 1.2rem;
+      font-weight: 900;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      word-break: break-word;
+    }
+
+    .face-down .answer-card-body {
+      color: var(--text-sub);
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .reaction-bar {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .reaction-btn {
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .reaction-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .vote-check-area {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-color);
+    }
+
+    .vote-toggle-btn {
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      border: 1.5px solid var(--primary);
+      background: #fff;
+      color: var(--primary);
+      cursor: pointer;
+    }
+
+    .vote-toggle-btn.checked {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .winner-badge-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .badge-seikai {
+      background: #f59e0b;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .badge-exact {
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    /* ==========================================================================
+       5. 最終結果発表 ＆ 名場面振り返り
+    ========================================================================== */
+    .final-ranking-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .ranking-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1.5px solid var(--border-color);
+      font-weight: 800;
+    }
+
+    .ranking-item.rank-1 {
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      border-color: #f59e0b;
+      font-size: 1.1rem;
+    }
+
+    .history-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .history-item {
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 12px;
+      border-left: 4px solid var(--primary);
+    }
+
+    .history-q {
+      font-weight: 800;
+      font-size: 0.92rem;
+      margin-bottom: 6px;
+    }
+
+    .history-detail {
+      font-size: 0.84rem;
+      color: var(--text-sub);
+    }
+
+    /* ==========================================================================
+       モーダル・ポップアップ群
+    ========================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+      animation: fadeIn 0.15s ease-out;
+    }
+
+    .modal-box {
+      background: #fff;
+      border-radius: var(--radius-lg);
+      padding: 22px 20px;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 20px 35px rgba(15, 23, 42, 0.25);
+    }
+
+    .modal-box h3 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .modal-box p {
+      font-size: 0.94rem;
+      color: var(--text-sub);
+      margin-bottom: 16px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .center-text {
+      text-align: center;
+    }
+
+    .qr-box {
+      display: flex;
+      justify-content: center;
+      margin: 14px auto;
+      padding: 12px;
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      width: fit-content;
+    }
+
+    .room-code-sm {
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 0 !important;
+    }
+
+    .score-modal-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+
+    .score-modal-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border-radius: 8px;
+      font-weight: 700;
+    }
+
+    .howto-scroll {
+      max-height: 55vh;
+      overflow-y: auto;
+      text-align: left;
+    }
+
+    .howto-scroll h4 {
+      font-size: 0.95rem;
+      color: var(--primary);
+      margin: 10px 0 4px;
+    }
+
+    .howto-scroll p {
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-container">
+
+    <!-- ==========================================
+         0. トップ画面（モード選択）
+    =========================================== -->
+    <section id="screen-top" class="screen active">
+      <header class="top-header">
+        <span class="badge-sub">最大10人対応パーティーゲーム</span>
+        <h1 class="main-title">朝まで<span class="highlight-text">〇〇</span>正解</h1>
+        <p class="subtitle">みんなの「それ正解！」を引き出すプレゼン＆心理戦ゲーム</p>
+      </header>
+
+      <!-- 前回ルーム復帰バナー -->
+      <div id="reconnect-banner" class="card reconnect-card hidden">
+        <div class="reconnect-info">
+          <span class="badge-warning">プレイ中のルームがあります</span>
+          <p id="reconnect-room-text">ルームID: ------（ニックネーム: ----）</p>
+        </div>
+        <div class="reconnect-actions">
+          <button id="btn-reconnect-join" class="btn btn-primary btn-sm">ルームに復帰する</button>
+          <button id="btn-reconnect-dismiss" class="btn btn-ghost btn-sm">破棄</button>
+        </div>
+      </div>
+
+      <!-- 2WAYモード選択 -->
+      <div class="mode-select-grid">
+        <button id="btn-go-online" class="mode-card online-card">
+          <div class="mode-icon">🌐</div>
+          <div class="mode-content">
+            <h2>オンラインで遊ぶ</h2>
+            <p>最大10人でルーム作成＆招待。投票・親判定・自動集計まで完全対応！</p>
+          </div>
+          <span class="arrow">→</span>
+        </button>
+
+        <button id="btn-go-offline" class="mode-card offline-card">
+          <div class="mode-icon">📱</div>
+          <div class="mode-content">
+            <h2>オフライン（お題メーカー）</h2>
+            <p>通信不要・1台の端末で完結！200問のお題出し・タイマー・簡易スコアメモ付き。</p>
+          </div>
+          <span class="arrow">→</span>
+        </button>
+      </div>
+
+      <footer class="top-footer">
+        <button id="btn-open-howto" class="btn btn-link">📖 ルール・遊び方を見る</button>
+      </footer>
+    </section>
+
+    <!-- ==========================================
+         1. オフラインお題メーカー画面
+    =========================================== -->
+    <section id="screen-offline" class="screen">
+      <header class="nav-header">
+        <button id="btn-offline-back" class="btn btn-ghost btn-sm">← トップへ</button>
+        <h2>📱 お題メーカー（オフライン）</h2>
+        <div class="spacer"></div>
+      </header>
+
+      <!-- 出題設定コントロール -->
+      <div class="card control-card">
+        <div class="form-row">
+          <label for="offline-genre-select">ジャンル選択</label>
+          <select id="offline-genre-select" class="input-select">
+            <option value="all">🎲 オールランダム（全200問）</option>
+            <option value="classic">👑 王道・定番（40問）</option>
+            <option value="love">💕 恋愛・人間関係（40問）</option>
+            <option value="values">💡 考え方・価値観（40問）</option>
+            <option value="oogiri">🤣 大喜利・ユーモア（40問）</option>
+            <option value="food_culture">🍽️ 食べ物・日常カルチャー（40問）</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>頭文字の決め方</label>
+          <div class="toggle-group">
+            <button type="button" id="btn-offline-char-random" class="toggle-btn active">完全ランダム</button>
+            <button type="button" id="btn-offline-char-manual" class="toggle-btn">ひらがな指定</button>
+          </div>
+        </div>
+
+        <!-- ひらがな手動指定エリア（手動選択時のみ表示） -->
+        <div id="offline-manual-char-box" class="manual-char-box hidden">
+          <label for="offline-manual-char-input">頭文字（ひらがな1文字）を入力後に「確定してお題を出す」を押してください</label>
+          <div class="inline-input-group">
+            <input type="text" id="offline-manual-char-input" class="input-text char-single-input" maxlength="1" placeholder="あ" />
+            <button id="btn-offline-confirm-char" class="btn btn-primary">確定してお題を出す</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- メインお題表示カード -->
+      <div class="card question-display-card">
+        <div class="question-meta">
+          <span id="offline-question-genre-badge" class="badge-genre">ジャンル：オールランダム</span>
+          <span id="offline-question-count" class="count-text">出題数: 0問</span>
+        </div>
+
+        <div id="offline-question-box" class="question-main-text">
+          下のボタンを押してお題を出してください！
+        </div>
+
+        <div class="question-actions">
+          <button id="btn-offline-next-question" class="btn btn-primary btn-lg full-width">
+            🎲 次のお題を出す
+          </button>
+          <button id="btn-offline-custom-open" class="btn btn-outline btn-sm full-width">
+            ✍️ 自由にお題を入力して表示する
+          </button>
+        </div>
+
+        <!-- 自由入力フォーム（折りたたみ） -->
+        <div id="offline-custom-box" class="custom-question-box hidden">
+          <input type="text" id="offline-custom-input" class="input-text" placeholder="例：「あ」から始まる、一番かっこいい言葉は？" />
+          <div class="inline-actions">
+            <button id="btn-offline-custom-apply" class="btn btn-primary btn-sm">画面に表示する</button>
+            <button id="btn-offline-custom-cancel" class="btn btn-ghost btn-sm">閉じる</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- タイマー機能 -->
+      <div class="card tool-card">
+        <div class="card-header-flex">
+          <h3>⏱️ シンキングタイマー</h3>
+          <span id="offline-timer-status" class="status-pill">停止中</span>
+        </div>
+        <div class="timer-display" id="offline-timer-display">01:00</div>
+        <div class="timer-settings">
+          <div class="time-input-pair">
+            <input type="number" id="offline-timer-min" class="input-number" min="0" max="60" value="1" /> <span>分</span>
+            <input type="number" id="offline-timer-sec" class="input-number" min="0" max="59" value="0" /> <span>秒</span>
+            <button id="btn-offline-timer-set" class="btn btn-outline btn-sm">セット</button>
+          </div>
+          <div class="timer-buttons">
+            <button id="btn-offline-timer-start" class="btn btn-primary btn-sm">▶ スタート</button>
+            <button id="btn-offline-timer-pause" class="btn btn-outline btn-sm">⏸ 一時停止</button>
+            <button id="btn-offline-timer-reset" class="btn btn-ghost btn-sm">↺ リセット</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 簡易スコアメモ（最大10人） -->
+      <div class="card tool-card">
+        <div class="card-header-flex">
+          <h3>📝 簡易スコアメモ（最大10人）</h3>
+          <button id="btn-offline-score-reset" class="btn btn-ghost btn-xs">得点リセット</button>
+        </div>
+        <div class="inline-input-group mb-sm">
+          <input type="text" id="offline-player-name-input" class="input-text" maxlength="10" placeholder="プレイヤー名を追加（最大10人）" />
+          <button id="btn-offline-add-player" class="btn btn-primary btn-sm">追加</button>
+        </div>
+        <ul id="offline-score-list" class="offline-score-list"></ul>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         2. オンライン：ロビー画面（ルーム作成 / 入室）
+    =========================================== -->
+    <section id="screen-lobby" class="screen">
+      <header class="nav-header">
+        <button id="btn-lobby-back" class="btn btn-ghost btn-sm">← トップへ</button>
+        <h2>🌐 オンライン対戦ロビー</h2>
+        <div class="spacer"></div>
+      </header>
+
+      <div class="card">
+        <label for="online-nickname" class="required-label">あなたのニックネーム（必須・最大10文字）</label>
+        <input type="text" id="online-nickname" class="input-text" maxlength="10" placeholder="例：たろう" />
+      </div>
+
+      <div class="tab-bar">
+        <button id="tab-create-room" class="tab-btn active">ルームを作る（ホスト）</button>
+        <button id="tab-join-room" class="tab-btn">ルームに入る</button>
+      </div>
+
+      <!-- タブA：ルーム作成フォーム -->
+      <div id="panel-create-room" class="card tab-panel active">
+        <div class="form-row">
+          <label for="setting-rounds">ラウンド数（5〜10問）</label>
+          <div class="range-with-val">
+            <input type="range" id="setting-rounds" min="5" max="10" value="8" />
+            <span id="setting-rounds-val" class="val-badge">8問</span>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>ゲームモード</label>
+          <div class="radio-card-group">
+            <label class="radio-card">
+              <input type="radio" name="game-mode" value="normal" checked />
+              <div class="radio-card-body">
+                <strong>通常モード（朝までそれ正解）</strong>
+                <span>全員オープン後、匿名投票（複数選択可・自分以外）で最多票が正解！</span>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="game-mode" value="target" />
+              <div class="radio-card-body">
+                <strong>ターゲットモード（朝まで〇〇正解）</strong>
+                <span>親以外の全員がオープンした後に親がオープン！プレゼン後に親が正解を複数選択。</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- ターゲットモード専用オプション -->
+        <div id="target-mode-options" class="sub-settings-box hidden">
+          <div class="form-row">
+            <label>親（ターゲット）の決め方</label>
+            <div class="toggle-group">
+              <button type="button" id="btn-parent-rotate" class="toggle-btn active">1問ごとに交代</button>
+              <button type="button" id="btn-parent-fixed" class="toggle-btn">親固定（主役モード）</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="setting-custom-title">「〇〇」部分のカスタム文字（任意）</label>
+            <input type="text" id="setting-custom-title" class="input-text" maxlength="15" placeholder="空欄なら親の名前が自動表示（例：今日の主役）" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>お題ジャンル（プリセット200問）</label>
+          <select id="setting-genre" class="input-select">
+            <option value="all">🎲 オールランダム（全200問）</option>
+            <option value="classic">👑 王道・定番（40問）</option>
+            <option value="love">💕 恋愛・人間関係（40問）</option>
+            <option value="values">💡 考え方・価値観（40問）</option>
+            <option value="oogiri">🤣 大喜利・ユーモア（40問）</option>
+            <option value="food_culture">🍽️ 食べ物・日常カルチャー（40問）</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>頭文字の決め方</label>
+          <div class="toggle-group">
+            <button type="button" id="btn-online-char-random" class="toggle-btn active">完全ランダム（デフォルト）</button>
+            <button type="button" id="btn-online-char-manual" class="toggle-btn">ひらがな手動入力</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>回答制限時間タイマー</label>
+          <div class="toggle-group mb-xs">
+            <button type="button" id="btn-online-timer-none" class="toggle-btn active">無制限</button>
+            <button type="button" id="btn-online-timer-set" class="toggle-btn">時間を設定する</button>
+          </div>
+          <div id="online-timer-custom-inputs" class="time-input-pair hidden">
+            <input type="number" id="setting-timer-min" class="input-number" min="0" max="60" value="1" /> <span>分</span>
+            <input type="number" id="setting-timer-sec" class="input-number" min="0" max="59" value="30" /> <span>秒</span>
+          </div>
+        </div>
+
+        <button id="btn-create-room-submit" class="btn btn-primary btn-lg full-width mt-md">
+          🚀 ルームを作成する
+        </button>
+      </div>
+
+      <!-- タブB：ルーム入室フォーム -->
+      <div id="panel-join-room" class="card tab-panel">
+        <div class="form-row">
+          <label for="join-room-id">ルームID（6桁の英数字）</label>
+          <input type="text" id="join-room-id" class="input-text room-id-input" maxlength="6" placeholder="例：A1B2C3" />
+        </div>
+        <button id="btn-join-room-submit" class="btn btn-primary btn-lg full-width mt-md">
+          🚪 ルームに参加する
+        </button>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         3. オンライン：待機ルーム画面
+    =========================================== -->
+    <section id="screen-waiting" class="screen">
+      <header class="nav-header">
+        <button id="btn-leave-waiting" class="btn btn-ghost btn-sm">退出する</button>
+        <h2>待機ルーム</h2>
+        <span id="waiting-player-count" class="badge-count">1 / 10人</span>
+      </header>
+
+      <div class="card invite-card">
+        <div class="room-code-box">
+          <span class="label-sm">ルームID</span>
+          <strong id="waiting-room-id" class="room-code-text">------</strong>
+        </div>
+        <div class="invite-buttons">
+          <button id="btn-copy-invite" class="btn btn-primary btn-sm">📋 招待リンクをコピー</button>
+          <button id="btn-show-qr" class="btn btn-outline btn-sm">📱 QRコード表示</button>
+        </div>
+      </div>
+
+      <div class="card rule-summary-card">
+        <h3>📋 現在のルール設定</h3>
+        <ul id="waiting-rule-list" class="rule-badge-list"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header-flex">
+          <h3>👥 参加メンバー（最大10人）</h3>
+          <span id="waiting-fixed-parent-hint" class="hint-text hidden">※主役（親）をタップして指定</span>
+        </div>
+        <ul id="waiting-member-list" class="member-list"></ul>
+      </div>
+
+      <div class="sticky-footer">
+        <button id="btn-start-game" class="btn btn-primary btn-lg full-width">
+          🎮 このメンバーでゲーム開始！
+        </button>
+        <p id="waiting-guest-msg" class="waiting-text hidden">ホストがゲームを開始するのを待っています…</p>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         4. オンライン：ラウンド進行画面（Phase A〜E）
+    =========================================== -->
+    <section id="screen-game" class="screen">
+      <header class="game-header">
+        <div class="game-header-top">
+          <span id="game-round-badge" class="round-pill">第 1 / 8 問</span>
+          <span id="game-timer-badge" class="timer-pill hidden">⏱️ 01:30</span>
+          <button id="btn-open-scoreboard" class="btn btn-outline btn-xs">📊 スコア表</button>
+        </div>
+        <div id="game-mode-banner" class="mode-banner">
+          朝までそれ正解（通常モード）
+        </div>
+      </header>
+
+      <!-- 【Phase A】ひらがな手動入力フェーズ -->
+      <div id="phase-char-input" class="phase-container hidden">
+        <div class="card center-text">
+          <span class="phase-badge">STEP 1：頭文字の決定</span>
+          <h3>今回の頭文字（ひらがな1文字）を入力してください</h3>
+          <p class="hint-text">ひらがなが確定したあとに、お題が表示されます。</p>
+
+          <div id="char-input-controller" class="manual-char-box mt-md">
+            <div class="inline-input-group" style="justify-content: center;">
+              <input type="text" id="online-manual-char-input" class="input-text char-single-input" maxlength="1" placeholder="あ" />
+              <button id="btn-online-confirm-char" class="btn btn-primary">決定してお題を出す</button>
+            </div>
+          </div>
+          <p id="char-input-wait-msg" class="waiting-text hidden">ホスト（または親）が頭文字を入力しています…</p>
+        </div>
+      </div>
+
+      <!-- 【Phase B】お題発表 ＆ 回答入力フェーズ -->
+      <div id="phase-answer-input" class="phase-container hidden">
+        <div class="card question-display-card">
+          <div class="question-meta">
+            <span id="game-char-pill" class="char-pill">頭文字：「あ」</span>
+            <button id="btn-host-custom-question" class="btn btn-ghost btn-xs hidden">✍️ 自由お題に変更</button>
+          </div>
+          <div id="game-question-text" class="question-main-text">
+            「あ」から始まる、一番強そうな動物は？
+          </div>
+
+          <div id="game-custom-question-box" class="custom-question-box hidden">
+            <input type="text" id="game-custom-question-input" class="input-text" placeholder="新しいお題を入力してください" />
+            <div class="inline-actions">
+              <button id="btn-game-custom-apply" class="btn btn-primary btn-sm">お題を更新</button>
+              <button id="btn-game-custom-cancel" class="btn btn-ghost btn-sm">閉じる</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card status-bar-card">
+          <div class="card-header-flex">
+            <span class="label-sm">みんなの回答状況</span>
+            <span id="answer-progress-text" class="count-text">0 / 0人 完了</span>
+          </div>
+          <div id="player-status-chips" class="status-chips-wrap"></div>
+        </div>
+
+        <div class="card answer-form-card">
+          <label for="my-answer-input">あなたの回答を入力</label>
+          <input type="text" id="my-answer-input" class="input-text answer-input-lg" maxlength="40" placeholder="ここに入力…" />
+          <div id="char-mismatch-warning" class="warning-banner hidden">
+            ⚠️ 指定のひらがなから始まっていませんが、このまま送信しますか？
+          </div>
+          <button id="btn-submit-answer" class="btn btn-primary btn-lg full-width mt-sm">
+            ✅ 回答を送信する
+          </button>
+          <p id="my-answer-submitted-msg" class="submitted-msg hidden">
+            回答を送信しました！（全員揃うまで内容の修正も可能です）
+          </p>
+        </div>
+      </div>
+
+      <!-- 【Phase C & D & E】カード一覧 -->
+      <div id="phase-cards-board" class="phase-container hidden">
+        <div class="card question-mini-card">
+          <span id="board-phase-label" class="phase-badge">個別オープンフェーズ</span>
+          <p id="board-question-text" class="question-mini-text">「あ」から始まる、一番強そうな動物は？</p>
+          <p id="board-instruction-text" class="instruction-text">
+            好きなタイミングで「回答をオープンする」を押して公開しよう！
+          </p>
+        </div>
+
+        <div id="my-open-control-box" class="card my-open-card hidden">
+          <div class="my-answer-preview">
+            <span class="label-sm">あなたの回答（まだ非公開）：</span>
+            <strong id="my-preview-text">---</strong>
+          </div>
+          <button id="btn-open-my-answer" class="btn btn-accent btn-lg full-width">
+            🃏 自分の回答をオープンする
+          </button>
+          <p id="parent-open-lock-msg" class="lock-hint hidden">
+            🔒 ターゲットモード：親以外の全員がオープンすると公開できます
+          </p>
+        </div>
+
+        <div id="answers-card-grid" class="answers-grid"></div>
+
+        <div id="host-force-open-box" class="mt-md hidden">
+          <button id="btn-host-force-open" class="btn btn-outline full-width">
+            ⚡ ホスト権限：残りを全員一斉オープンする
+          </button>
+        </div>
+
+        <div id="phase-judge-footer" class="sticky-footer hidden">
+          <button id="btn-confirm-judge" class="btn btn-primary btn-lg full-width">
+            🗳️ この内容で決定する
+          </button>
+          <p id="judge-wait-msg" class="waiting-text hidden">他のプレイヤーの投票（または親の選択）を待っています…</p>
+        </div>
+
+        <div id="phase-result-footer" class="sticky-footer hidden">
+          <button id="btn-next-round" class="btn btn-primary btn-lg full-width">
+            ➡️ 次の問題へ進む
+          </button>
+          <p id="result-wait-msg" class="waiting-text hidden">ホストが次の問題へ進むのを待っています…</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         5. 最終結果発表 ＆ 名場面振り返り画面
+    =========================================== -->
+    <section id="screen-final" class="screen">
+      <header class="top-header">
+        <span class="badge-sub">全ラウンド終了！</span>
+        <h2 class="main-title">🏆 最終結果発表 🏆</h2>
+      </header>
+
+      <div class="card ranking-card">
+        <h3>👑 総合ランキング</h3>
+        <ol id="final-ranking-list" class="final-ranking-list"></ol>
+      </div>
+
+      <div class="card history-card">
+        <h3>📖 名場面・全ラウンド振り返り履歴</h3>
+        <div id="final-history-list" class="history-timeline"></div>
+      </div>
+
+      <div class="sticky-footer">
+        <button id="btn-play-again" class="btn btn-primary btn-lg full-width">
+          🔄 同じメンバーで待機ルームに戻る
+        </button>
+        <button id="btn-final-to-top" class="btn btn-ghost full-width mt-xs">
+          トップ画面へ戻る
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==========================================
+       共通モーダル・ポップアップ群
+  =========================================== -->
+  <div id="modal-confirm" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3 id="modal-confirm-title">確認</h3>
+      <p id="modal-confirm-message">この操作を実行しますか？</p>
+      <div class="modal-actions">
+        <button id="btn-modal-cancel" class="btn btn-outline">キャンセル</button>
+        <button id="btn-modal-ok" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-qr" class="modal-overlay hidden">
+    <div class="modal-box center-text">
+      <h3>📱 招待用QRコード</h3>
+      <p class="hint-text">カメラで読み取るとこのルームに直接参加できます</p>
+      <div id="qrcode-container" class="qr-box"></div>
+      <p id="qr-room-id-label" class="room-code-sm">ルームID: ------</p>
+      <button id="btn-close-qr" class="btn btn-primary full-width mt-md">閉じる</button>
+    </div>
+  </div>
+
+  <div id="modal-scoreboard" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3>📊 現在の獲得ポイント</h3>
+      <ul id="modal-score-list" class="score-modal-list"></ul>
+      <button id="btn-close-scoreboard" class="btn btn-primary full-width mt-md">閉じる</button>
+    </div>
+  </div>
+
+  <div id="modal-howto" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3>📖 ルール・遊び方</h3>
+      <div class="howto-scroll">
+        <h4>① 通常モード（朝までそれ正解）</h4>
+        <p>出されたひらがなから始まる答えを全員で入力！好きなタイミングで各自がカードをオープンし、話し合い後に「これ正解！」と思うカードへ匿名投票（複数選択可・自分以外）します。最多票が正解（+1pt）！</p>
+        <h4>② ターゲットモード（朝まで〇〇正解）</h4>
+        <p>親（〇〇さん）の答えに合致する回答を目指すモードです。親以外の全員がオープンした後に、最後に親がオープン！みんなのプレゼンを聞いて、親が「正解！」と思うカードを複数選択して決定します（+1pt・親はポイント無し）。</p>
+        <h4>③ オフラインモード</h4>
+        <p>1台のスマホやPCでお題メーカー・自由タイマー・簡易スコアメモが使えます。</p>
+      </div>
+      <button id="btn-close-howto" class="btn btn-primary full-width mt-md">閉じる</button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       【★ここにquestions.js（お題データ）を読み込みます★】
+       ※別ファイル「questions.js」を同じフォルダに置けば自動で読み込まれます。
+  ====================================================================== -->
+  <script src="questions.js"></script>
+
+  <!-- =====================================================================
+       アプリケーション本体スクリプト（完全内蔵版）
+  ====================================================================== -->
+  <script>
+    (() => {
+      // =====================================================================
+      // 0. Supabase 設定（Step 3でURLとAnon Keyを入れるとオンライン同期が有効化）
+      // =====================================================================
+      const SUPABASE_URL = "";
+      const SUPABASE_ANON_KEY = "";
+      const supabaseClient = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+      // 抽選用ひらがな（44文字）
+      const DEFAULT_HIRAGANA_LIST = [
+        "あ","い","う","え","お",
+        "か","き","く","け","こ",
+        "さ","し","す","せ","そ",
+        "た","ち","つ","て","と",
+        "な","に","ぬ","ね","の",
+        "は","ひ","ふ","へ","ほ",
+        "ま","み","む","め","も",
+        "や","ゆ","よ",
+        "ら","り","る","れ","ろ","わ"
+      ];
+
+      // =====================================================================
+      // 1. 共通ユーティリティ・モーダル制御
+      // =====================================================================
+      const $ = (id) => document.getElementById(id);
+
+      function showScreen(screenId) {
+        document.querySelectorAll(".screen").forEach(el => el.classList.remove("active"));
+        const target = $(screenId);
+        if (target) target.classList.add("active");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function showConfirm(title, message) {
+        return new Promise((resolve) => {
+          $("modal-confirm-title").textContent = title;
+          $("modal-confirm-message").textContent = message;
+          $("modal-confirm").classList.remove("hidden");
+
+          const cleanup = (result) => {
+            $("modal-confirm").classList.add("hidden");
+            $("btn-modal-ok").onclick = null;
+            $("btn-modal-cancel").onclick = null;
+            resolve(result);
+          };
+
+          $("btn-modal-ok").onclick = () => cleanup(true);
+          $("btn-modal-cancel").onclick = () => cleanup(false);
+        });
+      }
+
+      function getQuestionPool(genreId) {
+        if (typeof QUESTION_DATA === "undefined" || !QUESTION_DATA.genres) {
+          return [{ genreName: "サンプル", text: "「{char}」から始まる、一番強そうな動物は？" }];
+        }
+        let pool = [];
+        QUESTION_DATA.genres.forEach(g => {
+          if (genreId === "all" || g.id === genreId) {
+            g.questions.forEach(q => pool.push({ genreId: g.id, genreName: g.name, text: q }));
+          }
+        });
+        return pool;
+      }
+
+      function getRandomHiragana() {
+        const list = (typeof HIRAGANA_LIST !== "undefined" && Array.isArray(HIRAGANA_LIST))
+          ? HIRAGANA_LIST
+          : DEFAULT_HIRAGANA_LIST;
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function isHiragana(str) {
+        return /^[ぁ-んー]$/.test(str);
+      }
+
+      // =====================================================================
+      // 2. トップ画面 ＆ セッション復帰確認
+      // =====================================================================
+      const SESSION_KEY = "asakara_session_v1";
+
+      function checkSavedSession() {
+        try {
+          const raw = localStorage.getItem(SESSION_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (data && data.roomId && data.nickname) {
+            $("reconnect-room-text").textContent = `ルームID: ${data.roomId}（ニックネーム: ${data.nickname}）`;
+            $("reconnect-banner").classList.remove("hidden");
+          }
+        } catch (e) {}
+      }
+
+      // URLパラメータ ?room=XXXXXX があれば自動で入室タブを開く
+      function checkUrlRoomParam() {
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get("room");
+        if (roomParam) {
+          $("join-room-id").value = roomParam.toUpperCase();
+          showScreen("screen-lobby");
+          switchLobbyTab("join");
+        }
+      }
+
+      $("btn-go-online").onclick = () => showScreen("screen-lobby");
+      $("btn-go-offline").onclick = () => showScreen("screen-offline");
+      $("btn-open-howto").onclick = () => $("modal-howto").classList.remove("hidden");
+      $("btn-close-howto").onclick = () => $("modal-howto").classList.add("hidden");
+
+      $("btn-reconnect-dismiss").onclick = () => {
+        localStorage.removeItem(SESSION_KEY);
+        $("reconnect-banner").classList.add("hidden");
+      };
+
+      $("btn-reconnect-join").onclick = () => {
+        try {
+          const data = JSON.parse(localStorage.getItem(SESSION_KEY));
+          if (data) {
+            $("online-nickname").value = data.nickname;
+            $("join-room-id").value = data.roomId;
+            enterOnlineRoom(data.roomId, data.nickname, data.isHost, data.playerId);
+          }
+        } catch (e) {}
+      };
+
+      // =====================================================================
+      // 3. オフラインお題メーカー・タイマー・簡易スコアメモ
+      // =====================================================================
+      const offlineState = {
+        charMode: "random", // "random" | "manual"
+        usedTexts: new Set(),
+        count: 0,
+        timerTotalSec: 60,
+        timerRemainingSec: 60,
+        timerInterval: null,
+        players: [] // { id, name, score }
+      };
+
+      $("btn-offline-back").onclick = () => {
+        stopOfflineTimer();
+        showScreen("screen-top");
+      };
+
+      $("btn-offline-char-random").onclick = () => {
+        offlineState.charMode = "random";
+        $("btn-offline-char-random").classList.add("active");
+        $("btn-offline-char-manual").classList.remove("active");
+        $("offline-manual-char-box").classList.add("hidden");
+        $("btn-offline-next-question").classList.remove("hidden");
+      };
+
+      $("btn-offline-char-manual").onclick = () => {
+        offlineState.charMode = "manual";
+        $("btn-offline-char-manual").classList.add("active");
+        $("btn-offline-char-random").classList.remove("active");
+        $("offline-manual-char-box").classList.remove("hidden");
+        $("btn-offline-next-question").classList.add("hidden");
+        $("offline-question-box").textContent = "上の枠に「ひらがな1文字」を入力して確定するとお題が出ます！";
+      };
+
+      function drawOfflineQuestion(forcedChar = null) {
+        const genreId = $("offline-genre-select").value;
+        const pool = getQuestionPool(genreId);
+        let available = pool.filter(item => !offlineState.usedTexts.has(item.text));
+        if (available.length === 0) {
+          offlineState.usedTexts.clear();
+          available = pool;
+        }
+        const picked = available[Math.floor(Math.random() * available.length)];
+        offlineState.usedTexts.add(picked.text);
+        offlineState.count += 1;
+
+        const targetChar = forcedChar || getRandomHiragana();
+        const formatted = picked.text.replaceAll("{char}", targetChar);
+
+        $("offline-question-genre-badge").textContent = `ジャンル：${picked.genreName}`;
+        $("offline-question-count").textContent = `出題数: ${offlineState.count}問`;
+        $("offline-question-box").textContent = formatted;
+      }
+
+      $("btn-offline-next-question").onclick = () => drawOfflineQuestion();
+
+      $("btn-offline-confirm-char").onclick = () => {
+        const val = $("offline-manual-char-input").value.trim();
+        if (!val || !isHiragana(val)) {
+          alert("ひらがな1文字を入力してください（例：あ、か、し）");
+          return;
+        }
+        drawOfflineQuestion(val);
+        $("offline-manual-char-input").value = "";
+      };
+
+      $("btn-offline-custom-open").onclick = () => {
+        $("offline-custom-box").classList.remove("hidden");
+        $("offline-custom-input").focus();
+      };
+      $("btn-offline-custom-cancel").onclick = () => $("offline-custom-box").classList.add("hidden");
+      $("btn-offline-custom-apply").onclick = () => {
+        const text = $("offline-custom-input").value.trim();
+        if (!text) return;
+        offlineState.count += 1;
+        $("offline-question-genre-badge").textContent = "ジャンル：自由入力お題";
+        $("offline-question-count").textContent = `出題数: ${offlineState.count}問`;
+        $("offline-question-box").textContent = text;
+        $("offline-custom-input").value = "";
+        $("offline-custom-box").classList.add("hidden");
+      };
+
+      // オフラインタイマー制御
+      function updateOfflineTimerUI() {
+        const m = String(Math.floor(offlineState.timerRemainingSec / 60)).padStart(2, "0");
+        const s = String(offlineState.timerRemainingSec % 60).padStart(2, "0");
+        const disp = $("offline-timer-display");
+        disp.textContent = `${m}:${s}`;
+        if (offlineState.timerRemainingSec === 0) {
+          disp.classList.add("time-up");
+          $("offline-timer-status").textContent = "時間終了！";
+        } else {
+          disp.classList.remove("time-up");
+        }
+      }
+
+      function stopOfflineTimer() {
+        if (offlineState.timerInterval) {
+          clearInterval(offlineState.timerInterval);
+          offlineState.timerInterval = null;
+        }
+      }
+
+      $("btn-offline-timer-set").onclick = () => {
+        stopOfflineTimer();
+        const min = Math.max(0, Math.min(60, parseInt($("offline-timer-min").value || "0", 10)));
+        const sec = Math.max(0, Math.min(59, parseInt($("offline-timer-sec").value || "0", 10)));
+        offlineState.timerTotalSec = min * 60 + sec;
+        offlineState.timerRemainingSec = offlineState.timerTotalSec;
+        $("offline-timer-status").textContent = "セット完了";
+        updateOfflineTimerUI();
+      };
+
+      $("btn-offline-timer-start").onclick = () => {
+        if (offlineState.timerInterval || offlineState.timerRemainingSec <= 0) return;
+        $("offline-timer-status").textContent = "計測中…";
+        offlineState.timerInterval = setInterval(() => {
+          offlineState.timerRemainingSec -= 1;
+          updateOfflineTimerUI();
+          if (offlineState.timerRemainingSec <= 0) {
+            stopOfflineTimer();
+          }
+        }, 1000);
+      };
+
+      $("btn-offline-timer-pause").onclick = () => {
+        stopOfflineTimer();
+        $("offline-timer-status").textContent = "一時停止";
+      };
+
+      $("btn-offline-timer-reset").onclick = () => {
+        stopOfflineTimer();
+        offlineState.timerRemainingSec = offlineState.timerTotalSec;
+        $("offline-timer-status").textContent = "リセット済";
+        updateOfflineTimerUI();
+      };
+
+      // 簡易スコアメモ
+      function renderOfflineScores() {
+        const list = $("offline-score-list");
+        list.innerHTML = "";
+        if (offlineState.players.length === 0) {
+          list.innerHTML = `<li class="hint-text" style="text-align:center; padding:8px;">プレイヤーを追加するとここで得点を記録できます</li>`;
+          return;
+        }
+        offlineState.players.forEach((p, idx) => {
+          const li = document.createElement("li");
+          li.className = "offline-score-item";
+          li.innerHTML = `
+            <span class="offline-player-name">${escapeHtml(p.name)}</span>
+            <div class="offline-score-controls">
+              <button class="btn btn-outline btn-xs" data-act="minus" data-idx="${idx}">-1</button>
+              <span class="offline-score-val">${p.score} pt</span>
+              <button class="btn btn-primary btn-xs" data-act="plus" data-idx="${idx}">+1</button>
+              <button class="btn btn-ghost btn-xs" data-act="del" data-idx="${idx}">✕</button>
+            </div>
+          `;
+          list.appendChild(li);
+        });
+      }
+
+      $("btn-offline-add-player").onclick = () => {
+        if (offlineState.players.length >= 10) {
+          alert("プレイヤーは最大10人まで追加できます。");
+          return;
+        }
+        const name = $("offline-player-name-input").value.trim();
+        if (!name) return;
+        offlineState.players.push({ name, score: 0 });
+        $("offline-player-name-input").value = "";
+        renderOfflineScores();
+      };
+
+      $("offline-score-list").onclick = (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        const idx = parseInt(btn.dataset.idx, 10);
+        const act = btn.dataset.act;
+        if (act === "plus") offlineState.players[idx].score += 1;
+        if (act === "minus") offlineState.players[idx].score = Math.max(0, offlineState.players[idx].score - 1);
+        if (act === "del") offlineState.players.splice(idx, 1);
+        renderOfflineScores();
+      };
+
+      $("btn-offline-score-reset").onclick = async () => {
+        if (offlineState.players.length === 0) return;
+        const ok = await showConfirm("得点リセット", "全員のスコアを 0 pt に戻しますか？");
+        if (ok) {
+          offlineState.players.forEach(p => p.score = 0);
+          renderOfflineScores();
+        }
+      };
+
+      // =====================================================================
+      // 4. オンライン：ロビー設定 ＆ 進行エンジン（UI動作確認＋Supabase拡張対応）
+      // =====================================================================
+      const onlineState = {
+        roomId: "",
+        playerId: "",
+        nickname: "",
+        isHost: false,
+        settings: {
+          rounds: 8,
+          mode: "normal", // "normal" | "target"
+          parentRule: "rotate", // "rotate" | "fixed"
+          customTitle: "",
+          genre: "all",
+          charMode: "random", // "random" | "manual"
+          timerSec: 0 // 0 = 無制限
+        },
+        players: [], // { id, name, isHost, score, isParent, status, answer, opened, reactions: { clap, laugh, think } }
+        currentRound: 1,
+        phase: "waiting", // "waiting" | "char_input" | "answer_input" | "open_cards" | "judge" | "round_result" | "final"
+        currentChar: "あ",
+        currentQuestion: "",
+        usedQuestionTexts: new Set(),
+        selectedVotes: new Set(),
+        history: [] // { round, question, parentName, parentAnswer, winners: [{name, answer}] }
+      };
+
+      function switchLobbyTab(tab) {
+        if (tab === "create") {
+          $("tab-create-room").classList.add("active");
+          $("tab-join-room").classList.remove("active");
+          $("panel-create-room").classList.add("active");
+          $("panel-join-room").classList.remove("active");
+        } else {
+          $("tab-join-room").classList.add("active");
+          $("tab-create-room").classList.remove("active");
+          $("panel-join-room").classList.add("active");
+          $("panel-create-room").classList.remove("active");
+        }
+      }
+
+      $("btn-lobby-back").onclick = () => showScreen("screen-top");
+      $("tab-create-room").onclick = () => switchLobbyTab("create");
+      $("tab-join-room").onclick = () => switchLobbyTab("join");
+
+      $("setting-rounds").oninput = (e) => {
+        $("setting-rounds-val").textContent = `${e.target.value}問`;
+      };
+
+      document.querySelectorAll('input[name="game-mode"]').forEach(radio => {
+        radio.onchange = (e) => {
+          if (e.target.value === "target") {
+            $("target-mode-options").classList.remove("hidden");
+          } else {
+            $("target-mode-options").classList.add("hidden");
+          }
+        };
+      });
+
+      $("btn-parent-rotate").onclick = () => {
+        onlineState.settings.parentRule = "rotate";
+        $("btn-parent-rotate").classList.add("active");
+        $("btn-parent-fixed").classList.remove("active");
+      };
+      $("btn-parent-fixed").onclick = () => {
+        onlineState.settings.parentRule = "fixed";
+        $("btn-parent-fixed").classList.add("active");
+        $("btn-parent-rotate").classList.remove("active");
+      };
+
+      $("btn-online-char-random").onclick = () => {
+        onlineState.settings.charMode = "random";
+        $("btn-online-char-random").classList.add("active");
+        $("btn-online-char-manual").classList.remove("active");
+      };
+      $("btn-online-char-manual").onclick = () => {
+        onlineState.settings.charMode = "manual";
+        $("btn-online-char-manual").classList.add("active");
+        $("btn-online-char-random").classList.remove("active");
+      };
+
+      $("btn-online-timer-none").onclick = () => {
+        $("btn-online-timer-none").classList.add("active");
+        $("btn-online-timer-set").classList.remove("active");
+        $("online-timer-custom-inputs").classList.add("hidden");
+      };
+      $("btn-online-timer-set").onclick = () => {
+        $("btn-online-timer-set").classList.add("active");
+        $("btn-online-timer-none").classList.remove("active");
+        $("online-timer-custom-inputs").classList.remove("hidden");
+      };
+
+      function generateRoomCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let res = "";
+        for (let i = 0; i < 6; i++) res += chars[Math.floor(Math.random() * chars.length)];
+        return res;
+      }
+
+      $("btn-create-room-submit").onclick = () => {
+        const nickname = $("online-nickname").value.trim();
+        if (!nickname) {
+          alert("ニックネームを入力してください！");
+          return;
+        }
+        const mode = document.querySelector('input[name="game-mode"]:checked').value;
+        const timerEnabled = $("btn-online-timer-set").classList.contains("active");
+        const tMin = parseInt($("setting-timer-min").value || "0", 10);
+        const tSec = parseInt($("setting-timer-sec").value || "0", 10);
+
+        onlineState.settings = {
+          rounds: parseInt($("setting-rounds").value, 10),
+          mode,
+          parentRule: onlineState.settings.parentRule,
+          customTitle: $("setting-custom-title").value.trim(),
+          genre: $("setting-genre").value,
+          charMode: onlineState.settings.charMode,
+          timerSec: timerEnabled ? (tMin * 60 + tSec) : 0
+        };
+
+        const roomId = generateRoomCode();
+        const playerId = "p_" + Date.now();
+        enterOnlineRoom(roomId, nickname, true, playerId);
+      };
+
+      $("btn-join-room-submit").onclick = () => {
+        const nickname = $("online-nickname").value.trim();
+        const roomId = $("join-room-id").value.trim().toUpperCase();
+        if (!nickname) {
+          alert("ニックネームを入力してください！");
+          return;
+        }
+        if (roomId.length < 4) {
+          alert("ルームIDを正しく入力してください！");
+          return;
+        }
+        const playerId = "p_" + Date.now();
+        enterOnlineRoom(roomId, nickname, false, playerId);
+      };
+
+      function enterOnlineRoom(roomId, nickname, isHost, playerId) {
+        onlineState.roomId = roomId;
+        onlineState.nickname = nickname;
+        onlineState.isHost = isHost;
+        onlineState.playerId = playerId;
+
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ roomId, nickname, isHost, playerId }));
+
+        // ローカル動作確認用プレイヤーリスト初期化（Supabase未接続時も全画面テスト可能）
+        onlineState.players = [
+          {
+            id: playerId,
+            name: nickname,
+            isHost: isHost,
+            score: 0,
+            isParent: true,
+            status: "typing",
+            answer: "",
+            opened: false,
+            reactions: { clap: 0, laugh: 0, think: 0 }
+          }
+        ];
+
+        // テストしやすいよう、Supabase未接続時はダミーの仲間2人を追加
+        if (!supabaseClient) {
+          onlineState.players.push(
+            { id: "bot_1", name: "はなこ(テスト)", isHost: false, score: 0, isParent: false, status: "done", answer: "あしか", opened: false, reactions: { clap: 0, laugh: 0, think: 0 } },
+            { id: "bot_2", name: "けんた(テスト)", isHost: false, score: 0, isParent: false, status: "done", answer: "ありくい", opened: false, reactions: { clap: 0, laugh: 0, think: 0 } }
+          );
+        }
+
+        renderWaitingRoom();
+        showScreen("screen-waiting");
+      }
+
+      // =====================================================================
+      // 5. 待機ルーム ＆ QRコード・招待コピー
+      // =====================================================================
+      function renderWaitingRoom() {
+        $("waiting-room-id").textContent = onlineState.roomId;
+        $("waiting-player-count").textContent = `${onlineState.players.length} / 10人`;
+
+        const s = onlineState.settings;
+        const modeLabel = s.mode === "target"
+          ? `ターゲットモード（${s.parentRule === "fixed" ? "親固定" : "1問交代"}）`
+          : "通常モード（朝までそれ正解）";
+        const timerLabel = s.timerSec > 0 ? `${Math.floor(s.timerSec / 60)}分${s.timerSec % 60}秒` : "無制限";
+
+        $("waiting-rule-list").innerHTML = `
+          <li>ラウンド数: ${s.rounds}問</li>
+          <li>モード: ${modeLabel}</li>
+          <li>頭文字: ${s.charMode === "manual" ? "ひらがな手動入力" : "完全ランダム"}</li>
+          <li>タイマー: ${timerLabel}</li>
+        `;
+
+        const isFixedTarget = s.mode === "target" && s.parentRule === "fixed";
+        $("waiting-fixed-parent-hint").classList.toggle("hidden", !isFixedTarget);
+
+        const list = $("waiting-member-list");
+        list.innerHTML = "";
+        onlineState.players.forEach(p => {
+          const li = document.createElement("li");
+          li.className = "member-item" + (isFixedTarget && p.isParent ? " is-parent" : "");
+          li.innerHTML = `
+            <span><strong>${escapeHtml(p.name)}</strong></span>
+            <div class="member-badges">
+              ${p.isHost ? '<span class="tag-host">👑 ホスト</span>' : ""}
+              ${isFixedTarget && p.isParent ? '<span class="tag-parent">🎯 主役(親)</span>' : ""}
+            </div>
+          `;
+          if (isFixedTarget && onlineState.isHost) {
+            li.style.cursor = "pointer";
+            li.onclick = () => {
+              onlineState.players.forEach(pl => pl.isParent = (pl.id === p.id));
+              renderWaitingRoom();
+            };
+          }
+          list.appendChild(li);
+        });
+
+        $("btn-start-game").classList.toggle("hidden", !onlineState.isHost);
+        $("waiting-guest-msg").classList.toggle("hidden", onlineState.isHost);
+      }
+
+      $("btn-copy-invite").onclick = () => {
+        const url = `${location.origin}${location.pathname}?room=${onlineState.roomId}`;
+        navigator.clipboard?.writeText(url);
+        const btn = $("btn-copy-invite");
+        btn.textContent = "✅ コピーしました！";
+        setTimeout(() => btn.textContent = "📋 招待リンクをコピー", 2000);
+      };
+
+      $("btn-show-qr").onclick = () => {
+        const url = `${location.origin}${location.pathname}?room=${onlineState.roomId}`;
+        const container = $("qrcode-container");
+        container.innerHTML = "";
+        if (window.QRCode) {
+          new QRCode(container, { text: url, width: 180, height: 180 });
+        }
+        $("qr-room-id-label").textContent = `ルームID: ${onlineState.roomId}`;
+        $("modal-qr").classList.remove("hidden");
+      };
+
+      $("btn-close-qr").onclick = () => $("modal-qr").classList.add("hidden");
+
+      $("btn-leave-waiting").onclick = async () => {
+        const ok = await showConfirm("ルーム退出", "待機ルームから退出しますか？");
+        if (ok) {
+          localStorage.removeItem(SESSION_KEY);
+          showScreen("screen-top");
+        }
+      };
+
+      // =====================================================================
+      // 6. ゲーム開始 ＆ 各フェーズ進行ロジック
+      // =====================================================================
+      $("btn-start-game").onclick = async () => {
+        if (onlineState.players.length < 2) {
+          alert("2人以上集まると開始できます！");
+          return;
+        }
+        const ok = await showConfirm("ゲーム開始", `全${onlineState.settings.rounds}問でゲームを開始しますか？`);
+        if (!ok) return;
+
+        onlineState.currentRound = 1;
+        onlineState.history = [];
+        onlineState.usedQuestionTexts.clear();
+        onlineState.players.forEach(p => p.score = 0);
+        startRound(1);
+      };
+
+      function startRound(roundNum) {
+        onlineState.currentRound = roundNum;
+        onlineState.selectedVotes.clear();
+
+        // ターゲットモード親ローテーション設定
+        if (onlineState.settings.mode === "target" && onlineState.settings.parentRule === "rotate") {
+          const parentIdx = (roundNum - 1) % onlineState.players.length;
+          onlineState.players.forEach((p, idx) => p.isParent = (idx === parentIdx));
+        }
+
+        // 各プレイヤーの回答リセット
+        onlineState.players.forEach(p => {
+          if (p.id === onlineState.playerId) {
+            p.status = "typing";
+            p.answer = "";
+            p.opened = false;
+            p.reactions = { clap: 0, laugh: 0, think: 0 };
+          } else if (!supabaseClient) {
+            // デモ用ボット回答自動セット
+            p.status = "done";
+            p.opened = false;
+            p.reactions = { clap: 0, laugh: 0, think: 0 };
+          }
+        });
+
+        $("my-answer-input").value = "";
+        $("my-answer-submitted-msg").classList.add("hidden");
+        $("char-mismatch-warning").classList.add("hidden");
+
+        showScreen("screen-game");
+        updateGameHeader();
+
+        if (onlineState.settings.charMode === "manual") {
+          onlineState.phase = "char_input";
+          renderPhase();
+        } else {
+          prepareQuestionAndStartInput(getRandomHiragana());
+        }
+      }
+
+      function prepareQuestionAndStartInput(char) {
+        onlineState.currentChar = char;
+        const pool = getQuestionPool(onlineState.settings.genre);
+        let available = pool.filter(item => !onlineState.usedQuestionTexts.has(item.text));
+        if (available.length === 0) {
+          onlineState.usedQuestionTexts.clear();
+          available = pool;
+        }
+        const picked = available[Math.floor(Math.random() * available.length)];
+        onlineState.usedQuestionTexts.add(picked.text);
+        onlineState.currentQuestion = picked.text.replaceAll("{char}", char);
+
+        // デモ用ボットにも頭文字に合わせた仮回答をセット
+        if (!supabaseClient) {
+          onlineState.players.forEach((p, i) => {
+            if (p.id !== onlineState.playerId) {
+              p.answer = i === 1 ? `${char}いおん` : `${char}わうわ`;
+            }
+          });
+        }
+
+        onlineState.phase = "answer_input";
+        renderPhase();
+      }
+
+      function updateGameHeader() {
+        $("game-round-badge").textContent = `第 ${onlineState.currentRound} / ${onlineState.settings.rounds} 問`;
+        const banner = $("game-mode-banner");
+        if (onlineState.settings.mode === "target") {
+          const parent = onlineState.players.find(p => p.isParent);
+          const titleTarget = onlineState.settings.customTitle || (parent ? parent.name : "〇〇");
+          banner.textContent = `🎯 朝まで【${titleTarget}】正解（親：${parent ? parent.name : ""}）`;
+          banner.classList.add("target-active");
+        } else {
+          banner.textContent = "朝までそれ正解（通常モード）";
+          banner.classList.remove("target-active");
+        }
+      }
+
+      function renderPhase() {
+        ["phase-char-input", "phase-answer-input", "phase-cards-board"].forEach(id => $(id).classList.add("hidden"));
+
+        if (onlineState.phase === "char_input") {
+          $("phase-char-input").classList.remove("hidden");
+          const me = onlineState.players.find(p => p.id === onlineState.playerId);
+          const canInput = onlineState.settings.mode === "target" ? (me && me.isParent) : onlineState.isHost;
+          $("char-input-controller").classList.toggle("hidden", !canInput);
+          $("char-input-wait-msg").classList.toggle("hidden", canInput);
+        }
+
+        if (onlineState.phase === "answer_input") {
+          $("phase-answer-input").classList.remove("hidden");
+          $("game-char-pill").textContent = `頭文字：「${onlineState.currentChar}」`;
+          $("game-question-text").textContent = onlineState.currentQuestion;
+          $("btn-host-custom-question").classList.toggle("hidden", !onlineState.isHost);
+          renderStatusChips();
+        }
+
+        if (["open_cards", "judge", "round_result"].includes(onlineState.phase)) {
+          $("phase-cards-board").classList.remove("hidden");
+          $("board-question-text").textContent = onlineState.currentQuestion;
+          renderCardsBoard();
+        }
+      }
+
+      $("btn-online-confirm-char").onclick = () => {
+        const val = $("online-manual-char-input").value.trim();
+        if (!val || !isHiragana(val)) {
+          alert("ひらがな1文字を入力してください！");
+          return;
+        }
+        $("online-manual-char-input").value = "";
+        prepareQuestionAndStartInput(val);
+      };
+
+      // ホスト自由お題変更
+      $("btn-host-custom-question").onclick = () => $("game-custom-question-box").classList.remove("hidden");
+      $("btn-game-custom-cancel").onclick = () => $("game-custom-question-box").classList.add("hidden");
+      $("btn-game-custom-apply").onclick = () => {
+        const q = $("game-custom-question-input").value.trim();
+        if (!q) return;
+        onlineState.currentQuestion = q;
+        $("game-question-text").textContent = q;
+        $("game-custom-question-input").value = "";
+        $("game-custom-question-box").classList.add("hidden");
+      };
+
+      function renderStatusChips() {
+        const wrap = $("player-status-chips");
+        wrap.innerHTML = "";
+        let doneCount = 0;
+        onlineState.players.forEach(p => {
+          if (p.status === "done") doneCount++;
+          const span = document.createElement("span");
+          span.className = "status-chip" + (p.status === "done" ? " done" : "");
+          span.textContent = `${p.name}: ${p.status === "done" ? "✅完了" : "✍️入力中"}`;
+          wrap.appendChild(span);
+        });
+        $("answer-progress-text").textContent = `${doneCount} / ${onlineState.players.length}人 完了`;
+      }
+
+      // 頭文字チェック警告（リアルタイム）
+      $("my-answer-input").oninput = (e) => {
+        const val = e.target.value.trim();
+        if (val.length > 0 && !val.startsWith(onlineState.currentChar)) {
+          $("char-mismatch-warning").textContent = `⚠️ 「${onlineState.currentChar}」から始まっていませんが、このまま送信しますか？`;
+          $("char-mismatch-warning").classList.remove("hidden");
+        } else {
+          $("char-mismatch-warning").classList.add("hidden");
+        }
+      };
+
+      // 回答送信
+      $("btn-submit-answer").onclick = () => {
+        const val = $("my-answer-input").value.trim();
+        if (!val) {
+          alert("回答を入力してください！");
+          return;
+        }
+        const me = onlineState.players.find(p => p.id === onlineState.playerId);
+        if (me) {
+          me.answer = val;
+          me.status = "done";
+        }
+        $("my-answer-submitted-msg").classList.remove("hidden");
+        renderStatusChips();
+
+        // 全員回答完了したら個別オープンフェーズへ移行
+        if (onlineState.players.every(p => p.status === "done")) {
+          setTimeout(() => {
+            onlineState.phase = "open_cards";
+            renderPhase();
+          }, 500);
+        }
+      };
+
+      // カード一覧・個別オープン・プレゼン判定・ラウンド結果描画
+      function renderCardsBoard() {
+        const me = onlineState.players.find(p => p.id === onlineState.playerId);
+        const isTargetMode = onlineState.settings.mode === "target";
+        const allOpened = onlineState.players.every(p => p.opened);
+        const nonParentsOpened = onlineState.players.filter(p => !p.isParent).every(p => p.opened);
+
+        // フェーズラベル・説明文
+        if (onlineState.phase === "open_cards") {
+          $("board-phase-label").textContent = "🃏 個別オープンフェーズ";
+          $("board-instruction-text").textContent = isTargetMode
+            ? "親以外の全員がオープンしたあと、最後に親がオープンします！"
+            : "各自好きなタイミングで「自分の回答をオープンする」を押してください！";
+        } else if (onlineState.phase === "judge") {
+          $("board-phase-label").textContent = "🗣️ プレゼン ＆ 判定フェーズ";
+          $("board-instruction-text").textContent = isTargetMode
+            ? "プレゼン終了後、親が「正解！」と思う回答を複数選択して決定します。"
+            : "自分以外の回答から「これ正解！」と思うカードを選択して投票してください（複数可）。";
+        } else if (onlineState.phase === "round_result") {
+          $("board-phase-label").textContent = "✨ ラウンド結果発表";
+          $("board-instruction-text").textContent = "「それ正解！」に選ばれたプレイヤーに +1 pt が加算されました！";
+        }
+
+        // 自分のオープンボタン制御
+        const showMyOpenBox = onlineState.phase === "open_cards" && me && !me.opened;
+        $("my-open-control-box").classList.toggle("hidden", !showMyOpenBox);
+        if (showMyOpenBox) {
+          $("my-preview-text").textContent = me.answer;
+          const lockedForParent = isTargetMode && me.isParent && !nonParentsOpened;
+          $("btn-open-my-answer").disabled = lockedForParent;
+          $("parent-open-lock-msg").classList.toggle("hidden", !lockedForParent);
+        }
+
+        // ホスト用一斉オープンボタン
+        $("host-force-open-box").classList.toggle("hidden", !(onlineState.phase === "open_cards" && onlineState.isHost && !allOpened));
+
+        // カードグリッド描画
+        const grid = $("answers-card-grid");
+        grid.innerHTML = "";
+        const parentObj = onlineState.players.find(p => p.isParent);
+
+        onlineState.players.forEach(p => {
+          const card = document.createElement("div");
+          const isWinner = onlineState.phase === "round_result" && onlineState.selectedVotes.has(p.id);
+          const isSelected = onlineState.phase === "judge" && onlineState.selectedVotes.has(p.id);
+
+          card.className = "answer-card"
+            + (!p.opened ? " face-down" : "")
+            + (isTargetMode && p.isParent ? " is-parent-card" : "")
+            + (isSelected ? " selected-vote" : "")
+            + (isWinner ? " winner-card" : "");
+
+          const roleTag = (isTargetMode && p.isParent) ? `<span class="tag-parent">🎯 親</span>` : "";
+
+          if (!p.opened) {
+            card.innerHTML = `
+              <div class="answer-card-header">
+                <span>${escapeHtml(p.name)}</span>
+                ${roleTag}
+              </div>
+              <div class="answer-card-body">🔒 まだオープンしていません</div>
+            `;
+          } else {
+            // 判定フェーズでの選択ボタン表示条件
+            let judgeHtml = "";
+            if (onlineState.phase === "judge") {
+              const canSelectThis = isTargetMode ? (me && me.isParent) : (p.id !== onlineState.playerId);
+              if (canSelectThis) {
+                const checked = onlineState.selectedVotes.has(p.id);
+                judgeHtml = `
+                  <div class="vote-check-area">
+                    <button class="vote-toggle-btn ${checked ? "checked" : ""}" data-vote-id="${p.id}">
+                      ${checked ? "✅ 選択中（正解候補）" : "＋ 正解に選ぶ"}
+                    </button>
+                  </div>
+                `;
+              }
+            }
+
+            // 結果フェーズでのバッジ
+            let resultHtml = "";
+            if (isWinner) {
+              const isExact = isTargetMode && parentObj && !p.isParent && p.answer === parentObj.answer;
+              resultHtml = `
+                <div class="winner-badge-row">
+                  <span class="badge-seikai">🎉 それ正解！ +1pt</span>
+                  ${isExact ? '<span class="badge-exact">🎯 完全一致！</span>' : ""}
+                </div>
+              `;
+            }
+
+            card.innerHTML = `
+              <div class="answer-card-header">
+                <span>${escapeHtml(p.name)}</span>
+                ${roleTag}
+              </div>
+              <div class="answer-card-body">${escapeHtml(p.answer)}</div>
+              <div class="reaction-bar">
+                <button class="reaction-btn" data-react-id="${p.id}" data-type="clap">👏 ${p.reactions.clap}</button>
+                <button class="reaction-btn" data-react-id="${p.id}" data-type="laugh">😂 ${p.reactions.laugh}</button>
+                <button class="reaction-btn" data-react-id="${p.id}" data-type="think">🤔 ${p.reactions.think}</button>
+              </div>
+              ${judgeHtml}
+              ${resultHtml}
+            `;
+          }
+
+          grid.appendChild(card);
+        });
+
+        // フッターボタン制御
+        const canJudge = onlineState.phase === "judge" && (isTargetMode ? (me && me.isParent) : true);
+        $("phase-judge-footer").classList.toggle("hidden", onlineState.phase !== "judge");
+        $("btn-confirm-judge").classList.toggle("hidden", !canJudge);
+        $("judge-wait-msg").classList.toggle("hidden", canJudge);
+
+        $("phase-result-footer").classList.toggle("hidden", onlineState.phase !== "round_result");
+        $("btn-next-round").classList.toggle("hidden", !onlineState.isHost);
+        $("result-wait-msg").classList.toggle("hidden", onlineState.isHost);
+        if (onlineState.currentRound >= onlineState.settings.rounds) {
+          $("btn-next-round").textContent = "🏆 最終結果発表へ進む！";
+        } else {
+          $("btn-next-round").textContent = "➡️ 次の問題へ進む";
+        }
+      }
+
+      // 自分の回答をオープン（確認ポップアップ付き）
+      $("btn-open-my-answer").onclick = async () => {
+        const ok = await showConfirm("回答オープン確認", "自分の回答を全員にオープンしますか？");
+        if (!ok) return;
+
+        const me = onlineState.players.find(p => p.id === onlineState.playerId);
+        if (me) me.opened = true;
+
+        // デモ動作：自分が開いたらボットも順番にオープン
+        if (!supabaseClient) {
+          onlineState.players.forEach(p => {
+            if (!p.isParent) p.opened = true;
+          });
+          setTimeout(() => {
+            onlineState.players.forEach(p => p.opened = true);
+            onlineState.phase = "judge";
+            renderPhase();
+          }, 600);
+        }
+
+        if (onlineState.players.every(p => p.opened)) {
+          onlineState.phase = "judge";
+        }
+        renderPhase();
+      };
+
+      // ホスト強制一斉オープン（確認ポップアップ付き）
+      $("btn-host-force-open").onclick = async () => {
+        const ok = await showConfirm("全員一斉オープン", "まだ開いていない全員の回答を一斉にオープンしますか？");
+        if (!ok) return;
+        onlineState.players.forEach(p => p.opened = true);
+        onlineState.phase = "judge";
+        renderPhase();
+      };
+
+      // カード内のリアクション＆投票選択クリック
+      $("answers-card-grid").onclick = (e) => {
+        const reactBtn = e.target.closest(".reaction-btn");
+        if (reactBtn) {
+          const pid = reactBtn.dataset.reactId;
+          const type = reactBtn.dataset.type;
+          const target = onlineState.players.find(p => p.id === pid);
+          if (target) {
+            target.reactions[type] += 1;
+            renderCardsBoard();
+          }
+          return;
+        }
+
+        const voteBtn = e.target.closest(".vote-toggle-btn");
+        if (voteBtn) {
+          const vid = voteBtn.dataset.voteId;
+          if (onlineState.selectedVotes.has(vid)) {
+            onlineState.selectedVotes.delete(vid);
+          } else {
+            onlineState.selectedVotes.add(vid);
+          }
+          renderCardsBoard();
+        }
+      };
+
+      // 投票／親の正解決定（確認ポップアップ付き）
+      $("btn-confirm-judge").onclick = async () => {
+        if (onlineState.selectedVotes.size === 0) {
+          alert("少なくとも1つ以上の回答を選択してください！");
+          return;
+        }
+        const ok = await showConfirm("判定の確定", "選択した回答で確定しますか？（確定後は変更できません）");
+        if (!ok) return;
+
+        // ポイント加算（ターゲットモード時は親にポイント無し）
+        const isTargetMode = onlineState.settings.mode === "target";
+        const winners = [];
+        onlineState.players.forEach(p => {
+          if (onlineState.selectedVotes.has(p.id)) {
+            if (!(isTargetMode && p.isParent)) {
+              p.score += 1;
+            }
+            winners.push({ name: p.name, answer: p.answer });
+          }
+        });
+
+        const parentObj = onlineState.players.find(p => p.isParent);
+        onlineState.history.push({
+          round: onlineState.currentRound,
+          question: onlineState.currentQuestion,
+          parentName: isTargetMode && parentObj ? parentObj.name : null,
+          parentAnswer: isTargetMode && parentObj ? parentObj.answer : null,
+          winners
+        });
+
+        onlineState.phase = "round_result";
+        renderPhase();
+      };
+
+      // 次の問題へ ／ 最終結果へ
+      $("btn-next-round").onclick = () => {
+        if (onlineState.currentRound >= onlineState.settings.rounds) {
+          renderFinalScreen();
+          showScreen("screen-final");
+        } else {
+          startRound(onlineState.currentRound + 1);
+        }
+      };
+
+      // 途中経過スコアボードモーダル
+      $("btn-open-scoreboard").onclick = () => {
+        const list = $("modal-score-list");
+        list.innerHTML = "";
+        const sorted = [...onlineState.players].sort((a, b) => b.score - a.score);
+        sorted.forEach((p, idx) => {
+          const li = document.createElement("li");
+          li.innerHTML = `<span>${idx + 1}位：${escapeHtml(p.name)}</span><strong>${p.score} pt</strong>`;
+          list.appendChild(li);
+        });
+        $("modal-scoreboard").classList.remove("hidden");
+      };
+      $("btn-close-scoreboard").onclick = () => $("modal-scoreboard").classList.add("hidden");
+
+      // =====================================================================
+      // 7. 最終結果発表 ＆ 名場面振り返り画面
+      // =====================================================================
+      function renderFinalScreen() {
+        const rankList = $("final-ranking-list");
+        rankList.innerHTML = "";
+        const sorted = [...onlineState.players].sort((a, b) => b.score - a.score);
+        let currentRank = 1;
+        sorted.forEach((p, idx) => {
+          if (idx > 0 && p.score < sorted[idx - 1].score) {
+            currentRank = idx + 1;
+          }
+          const li = document.createElement("li");
+          li.className = "ranking-item" + (currentRank === 1 ? " rank-1" : "");
+          const medal = currentRank === 1 ? "👑" : currentRank === 2 ? "🥈" : currentRank === 3 ? "🥉" : `${currentRank}位`;
+          li.innerHTML = `
+            <span>${medal} ${escapeHtml(p.name)}</span>
+            <strong>${p.score} pt</strong>
+          `;
+          rankList.appendChild(li);
+        });
+
+        const histList = $("final-history-list");
+        histList.innerHTML = "";
+        onlineState.history.forEach(item => {
+          const div = document.createElement("div");
+          div.className = "history-item";
+          const winText = item.winners.map(w => `「${escapeHtml(w.answer)}」(${escapeHtml(w.name)})`).join("、");
+          const parentInfo = item.parentName
+            ? `<div class="history-detail">🎯 親（${escapeHtml(item.parentName)}）の答え：「${escapeHtml(item.parentAnswer)}」</div>`
+            : "";
+          div.innerHTML = `
+            <div class="history-q">第${item.round}問：${escapeHtml(item.question)}</div>
+            ${parentInfo}
+            <div class="history-detail">✨ それ正解！：${winText || "該当なし"}</div>
+          `;
+          histList.appendChild(div);
+        });
+      }
+
+      $("btn-play-again").onclick = () => {
+        renderWaitingRoom();
+        showScreen("screen-waiting");
+      };
+
+      $("btn-final-to-top").onclick = () => showScreen("screen-top");
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      // 初期化実行
+      checkSavedSession();
+      checkUrlRoomParam();
+      renderOfflineScores();
+      updateOfflineTimerUI();
+    })();
+  </script>
+</body>
+</html>
