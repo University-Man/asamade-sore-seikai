@@ -63,16 +63,10 @@
 
     .screen {
       display: none;
-      animation: fadeIn 0.22s ease-out;
     }
 
     .screen.active {
       display: block;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
     }
 
     /* ==========================================================================
@@ -99,7 +93,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       padding: 4px 0;
     }
 
@@ -112,6 +106,75 @@
       width: 72px;
     }
 
+    /* パターン3：バラエティ番組・クイズ看板風ロビータイトル（動き・演出なし） */
+    .variety-signboard {
+      background: linear-gradient(180deg, #1e1b4b 0%, #312e81 100%);
+      border: 3px solid #f59e0b;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: inset 0 0 0 2px #fef3c7, 0 4px 0 #b45309;
+      color: #ffffff;
+      text-align: center;
+    }
+
+    .variety-signboard-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .variety-ribbon {
+      background: #f59e0b;
+      color: #1e1b4b;
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 2px 10px;
+      border-radius: 4px;
+      border: 1px solid #fef3c7;
+    }
+
+    .variety-capacity-badge {
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      padding: 2px 10px;
+      border-radius: 4px;
+      border: 1px solid #fecaca;
+    }
+
+    .variety-title {
+      font-size: 1.45rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1.3;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .variety-title-accent {
+      display: inline-block;
+      background: #fef08a;
+      color: #b91c1c;
+      font-size: 1.55rem;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 2px solid #f59e0b;
+      margin: 0 2px;
+    }
+
+    .variety-subtitle {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: #e0e7ff;
+      font-weight: 700;
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
@@ -121,20 +184,15 @@
       border-radius: 12px;
       border: none;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
       font-size: 0.95rem;
       padding: 11px 16px;
       text-decoration: none;
     }
 
-    .btn:active {
-      transform: scale(0.98);
-    }
-
     .btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
-      transform: none;
     }
 
     .btn-primary {
@@ -394,12 +452,11 @@
       padding: 20px 18px;
       cursor: pointer;
       box-shadow: var(--shadow-sm);
-      transition: all 0.18s ease;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     .mode-card:hover {
       border-color: var(--primary);
-      transform: translateY(-2px);
       box-shadow: var(--shadow-md);
     }
 
@@ -455,6 +512,15 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .question-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .badge-genre {
@@ -511,12 +577,6 @@
 
     .timer-display.time-up {
       color: var(--danger);
-      animation: pulse 0.8s infinite alternate;
-    }
-
-    @keyframes pulse {
-      from { opacity: 1; }
-      to { opacity: 0.45; }
     }
 
     .status-pill {
@@ -1191,7 +1251,6 @@
       justify-content: center;
       padding: 16px;
       z-index: 100;
-      animation: fadeIn 0.15s ease-out;
     }
 
     .modal-box {
@@ -1383,9 +1442,14 @@
           <button id="btn-offline-next-question" class="btn btn-primary btn-lg full-width">
             🎲 次のお題を出す
           </button>
-          <button id="btn-offline-custom-open" class="btn btn-outline btn-sm full-width">
-            ✍️ 自由にお題を入力して表示する
-          </button>
+          <div class="inline-input-group">
+            <button id="btn-offline-custom-open" class="btn btn-outline btn-sm" style="flex: 1;">
+              ✍️ 自由作成
+            </button>
+            <button id="btn-offline-reroll-question" class="btn btn-outline btn-sm" style="flex: 1;">
+              🎲 お題を変える
+            </button>
+          </div>
         </div>
 
         <div id="offline-custom-box" class="custom-question-box hidden">
@@ -1436,9 +1500,20 @@
     <section id="screen-lobby" class="screen">
       <header class="nav-header">
         <button id="btn-lobby-back" class="btn btn-ghost btn-sm">← トップへ</button>
-        <h2>🌐 オンライン対戦ロビー</h2>
         <div class="spacer"></div>
       </header>
+
+      <!-- パターン3：バラエティ番組・クイズ看板風ロビータイトル -->
+      <div class="variety-signboard">
+        <div class="variety-signboard-top">
+          <span class="variety-ribbon">🎤 PARTY SHOWDOWN</span>
+          <span class="variety-capacity-badge">MAX 10 PLAYERS</span>
+        </div>
+        <h1 class="variety-title">
+          オンライン<span class="variety-title-accent">対戦</span>ロビー
+        </h1>
+        <p class="variety-subtitle">ルールを設定してルーム作成！みんなの「それ正解！」を決めよう</p>
+      </div>
 
       <div class="card">
         <label for="online-nickname" class="required-label">あなたのニックネーム（必須・最大10文字）</label>
@@ -1631,7 +1706,10 @@
         <div class="card question-display-card">
           <div class="question-meta">
             <span id="game-char-pill" class="char-pill">頭文字：「あ」</span>
-            <button id="btn-host-custom-question" class="btn btn-ghost btn-xs hidden">✍️ 自由お題に変更</button>
+            <div class="question-meta-right">
+              <button id="btn-host-custom-question" class="btn btn-outline btn-xs hidden">✍️ 自由作成</button>
+              <button id="btn-host-reroll-question" class="btn btn-outline btn-xs hidden">🎲 お題を変える</button>
+            </div>
           </div>
           <div id="game-question-text" class="question-main-text">
             「あ」から始まる、一番強そうな動物は？
@@ -1806,7 +1884,7 @@
   <script>
     (() => {
       // =====================================================================
-      // 0. Supabase 設定（ご共有いただいたProject URL & Publishable Key）
+      // 0. Supabase 設定
       // =====================================================================
       const SUPABASE_URL = "https://mhvisbndtkzuldtdbpsp.supabase.co";
       const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xHx8iA7vuCJv8bUAMB4Zqg_Ri9brKCz";
@@ -1958,6 +2036,7 @@
         charMode: "random",
         usedTexts: new Set(),
         count: 0,
+        hasDrawnOnce: false,
         timerTotalSec: 60,
         timerRemainingSec: 60,
         timerInterval: null,
@@ -1983,10 +2062,12 @@
         $("btn-offline-char-random").classList.remove("active");
         $("offline-manual-char-box").classList.remove("hidden");
         $("btn-offline-next-question").classList.add("hidden");
-        $("offline-question-box").textContent = "上の枠に「ひらがな1文字」を入力して確定するとお題が出ます！";
+        if (!offlineState.hasDrawnOnce) {
+          $("offline-question-box").textContent = "上の枠に「ひらがな1文字」を入力して確定するとお題が出ます！";
+        }
       };
 
-      function drawOfflineQuestion(forcedChar = null) {
+      function drawOfflineQuestion(forcedChar = null, shouldIncrementCount = true) {
         const genreId = $("offline-genre-select").value;
         const pool = getQuestionPool(genreId);
         let available = pool.filter(item => !offlineState.usedTexts.has(item.text));
@@ -1996,7 +2077,10 @@
         }
         const picked = available[Math.floor(Math.random() * available.length)];
         offlineState.usedTexts.add(picked.text);
-        offlineState.count += 1;
+        if (shouldIncrementCount) {
+          offlineState.count += 1;
+        }
+        offlineState.hasDrawnOnce = true;
 
         const targetChar = forcedChar || getRandomHiragana();
         const formatted = picked.text.replaceAll("{char}", targetChar);
@@ -2006,7 +2090,10 @@
         $("offline-question-box").textContent = formatted;
       }
 
-      $("btn-offline-next-question").onclick = () => drawOfflineQuestion();
+      $("btn-offline-next-question").onclick = () => drawOfflineQuestion(null, true);
+
+      // オフライン「お題を変える」：頭文字ごと引き直し、出題数はカウントしない
+      $("btn-offline-reroll-question").onclick = () => drawOfflineQuestion(null, false);
 
       $("btn-offline-confirm-char").onclick = () => {
         const val = $("offline-manual-char-input").value.trim();
@@ -2014,7 +2101,7 @@
           alert("ひらがな1文字を入力してください（例：あ、か、し）");
           return;
         }
-        drawOfflineQuestion(val);
+        drawOfflineQuestion(val, true);
         $("offline-manual-char-input").value = "";
       };
 
@@ -2027,6 +2114,7 @@
         const text = $("offline-custom-input").value.trim();
         if (!text) return;
         offlineState.count += 1;
+        offlineState.hasDrawnOnce = true;
         $("offline-question-genre-badge").textContent = "ジャンル：自由入力お題";
         $("offline-question-count").textContent = `出題数: ${offlineState.count}問`;
         $("offline-question-box").textContent = text;
@@ -2508,7 +2596,6 @@
           .eq("id", onlineState.roomId)
           .single();
 
-        // ホストによってルームが削除された場合
         if (roomErr || !room) {
           cleanupSubscriptions();
           clearSession();
@@ -2528,6 +2615,8 @@
 
         const prevPhase = onlineState.phase;
         const prevRound = onlineState.currentRound;
+        const prevQuestion = onlineState.currentQuestion;
+        const prevChar = onlineState.currentChar;
 
         onlineState.settings = { ...onlineState.settings, ...(room.settings || {}) };
         onlineState.currentRound = room.current_round || 1;
@@ -2557,7 +2646,16 @@
           }
         }
 
-        if (prevRound !== onlineState.currentRound || (prevPhase === "char_input" && onlineState.phase === "answer_input")) {
+        const questionChangedInSameRound =
+          prevRound === onlineState.currentRound &&
+          onlineState.phase === "answer_input" &&
+          (prevQuestion !== onlineState.currentQuestion || prevChar !== onlineState.currentChar);
+
+        if (
+          prevRound !== onlineState.currentRound ||
+          (prevPhase === "char_input" && onlineState.phase === "answer_input") ||
+          questionChangedInSameRound
+        ) {
           $("my-answer-input").value = "";
           $("my-answer-submitted-msg").classList.add("hidden");
           $("char-mismatch-warning").classList.add("hidden");
@@ -2846,6 +2944,7 @@
           $("game-char-pill").textContent = `頭文字：「${onlineState.currentChar}」`;
           $("game-question-text").textContent = onlineState.currentQuestion;
           $("btn-host-custom-question").classList.toggle("hidden", !onlineState.isHost);
+          $("btn-host-reroll-question").classList.toggle("hidden", !onlineState.isHost);
           renderStatusChips();
         }
 
@@ -2891,6 +2990,35 @@
           .eq("id", onlineState.roomId);
         $("game-custom-question-input").value = "";
         $("game-custom-question-box").classList.add("hidden");
+        await syncRoomFromDb();
+      };
+
+      // オンライン「お題を変える」（ホストのみ・頭文字ごと引き直し・出題数カウントなし・既存回答をリセット）
+      $("btn-host-reroll-question").onclick = async () => {
+        if (!onlineState.isHost || !supabaseClient) return;
+
+        const nextChar = getRandomHiragana();
+        const nextQuestion = pickNextQuestion(nextChar);
+
+        await supabaseClient
+          .from("players")
+          .update({
+            answer_text: "",
+            answer_status: "typing",
+            is_opened: false
+          })
+          .eq("room_id", onlineState.roomId);
+
+        await supabaseClient
+          .from("rooms")
+          .update({
+            current_char: nextChar,
+            current_question: nextQuestion,
+            used_questions: Array.from(onlineState.usedQuestionTexts),
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", onlineState.roomId);
+
         await syncRoomFromDb();
       };
 
