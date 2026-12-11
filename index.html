@@ -57,7 +57,7 @@
     .app-container {
       max-width: 680px;
       margin: 0 auto;
-      padding: 16px 16px 96px;
+      padding: 16px 16px 104px;
     }
 
     .screen {
@@ -1316,7 +1316,6 @@
         <div class="spacer"></div>
       </header>
 
-      <!-- 出題設定コントロール -->
       <div class="card control-card">
         <div class="form-row">
           <label for="offline-genre-select">ジャンル選択</label>
@@ -1338,7 +1337,6 @@
           </div>
         </div>
 
-        <!-- ひらがな手動指定エリア（手動選択時のみ表示） -->
         <div id="offline-manual-char-box" class="manual-char-box hidden">
           <label for="offline-manual-char-input">頭文字（ひらがな1文字）を入力後に「確定してお題を出す」を押してください</label>
           <div class="inline-input-group">
@@ -1348,7 +1346,6 @@
         </div>
       </div>
 
-      <!-- メインお題表示カード -->
       <div class="card question-display-card">
         <div class="question-meta">
           <span id="offline-question-genre-badge" class="badge-genre">ジャンル：オールランダム</span>
@@ -1368,7 +1365,6 @@
           </button>
         </div>
 
-        <!-- 自由入力フォーム（折りたたみ） -->
         <div id="offline-custom-box" class="custom-question-box hidden">
           <input type="text" id="offline-custom-input" class="input-text" placeholder="例：「あ」から始まる、一番かっこいい言葉は？" />
           <div class="inline-actions">
@@ -1378,7 +1374,6 @@
         </div>
       </div>
 
-      <!-- タイマー機能 -->
       <div class="card tool-card">
         <div class="card-header-flex">
           <h3>⏱️ シンキングタイマー</h3>
@@ -1399,7 +1394,6 @@
         </div>
       </div>
 
-      <!-- 簡易スコアメモ（最大10人） -->
       <div class="card tool-card">
         <div class="card-header-flex">
           <h3>📝 簡易スコアメモ（最大10人）</h3>
@@ -1433,7 +1427,6 @@
         <button id="tab-join-room" class="tab-btn">ルームに入る</button>
       </div>
 
-      <!-- タブA：ルーム作成フォーム -->
       <div id="panel-create-room" class="card tab-panel active">
         <div class="form-row">
           <label for="setting-rounds">ラウンド数（5〜10問）</label>
@@ -1463,7 +1456,6 @@
           </div>
         </div>
 
-        <!-- ターゲットモード専用オプション -->
         <div id="target-mode-options" class="sub-settings-box hidden">
           <div class="form-row">
             <label>親（ターゲット）の決め方</label>
@@ -1515,7 +1507,6 @@
         </button>
       </div>
 
-      <!-- タブB：ルーム入室フォーム -->
       <div id="panel-join-room" class="card tab-panel">
         <div class="form-row">
           <label for="join-room-id">ルームID（6桁の英数字）</label>
@@ -1639,7 +1630,7 @@
             ✅ 回答を送信する
           </button>
           <p id="my-answer-submitted-msg" class="submitted-msg hidden">
-            回答を送信しました！（全員揃うまで内容の修正も可能です）
+            回答を送信しました！（全員オープン前まで内容の修正も可能です）
           </p>
         </div>
       </div>
@@ -1759,7 +1750,7 @@
       <h3>📖 ルール・遊び方</h3>
       <div class="howto-scroll">
         <h4>① 通常モード（朝までそれ正解）</h4>
-        <p>出されたひらがなから始まる答えを全員で入力！好きなタイミングで各自がカードをオープンし、話し合い後に「これ正解！」と思うカードへ匿名投票（複数選択可・自分以外）します。最多票が正解（+1pt）！</p>
+        <p>出されたひらがなから始まる答えを全員で入力！好きなタイミングで各自がカードをオープンし、話し合い後に「これ正解！」と思うカードへ匿名投票（複数選択可・自分以外）します。選ばれた回答に +1pt！</p>
         <h4>② ターゲットモード（朝まで〇〇正解）</h4>
         <p>親（〇〇さん）の答えに合致する回答を目指すモードです。親以外の全員がオープンした後に、最後に親がオープン！みんなのプレゼンを聞いて、親が「正解！」と思うカードを複数選択して決定します（+1pt・親はポイント無し）。</p>
         <h4>③ オフラインモード</h4>
@@ -1776,20 +1767,22 @@
   <script src="questions.js"></script>
 
   <!-- =====================================================================
-       アプリケーション本体スクリプト（完全内蔵版）
+       アプリケーション本体スクリプト（Supabase Realtime対応・完全版）
   ====================================================================== -->
   <script>
     (() => {
       // =====================================================================
-      // 0. Supabase 設定（Step 3でURLとAnon Keyを入れるとオンライン同期が有効化）
+      // 0. Supabase 設定（ご共有いただいたProject URL & Publishable Key）
       // =====================================================================
-      const SUPABASE_URL = "";
-      const SUPABASE_ANON_KEY = "";
-      const supabaseClient = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
-        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      const SUPABASE_URL = "https://mhvisbndtkzuldtdbpsp.supabase.co";
+      const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xHx8iA7vuCJv8bUAMB4Zqg_Ri9brKCz";
+      const MAX_PLAYERS = 10;
+
+      const supabaseClient = (SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && window.supabase)
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
         : null;
 
-      // 抽選用ひらがな（44文字）
+      // 抽選用ひらがな（44文字フォールバック）
       const DEFAULT_HIRAGANA_LIST = [
         "あ","い","う","え","お",
         "か","き","く","け","こ",
@@ -1836,17 +1829,17 @@
         if (typeof QUESTION_DATA === "undefined" || !QUESTION_DATA.genres) {
           return [{ genreName: "サンプル", text: "「{char}」から始まる、一番強そうな動物は？" }];
         }
-        let pool = [];
+        const pool = [];
         QUESTION_DATA.genres.forEach(g => {
           if (genreId === "all" || g.id === genreId) {
             g.questions.forEach(q => pool.push({ genreId: g.id, genreName: g.name, text: q }));
           }
         });
-        return pool;
+        return pool.length > 0 ? pool : [{ genreName: "サンプル", text: "「{char}」から始まる、一番強そうな動物は？" }];
       }
 
       function getRandomHiragana() {
-        const list = (typeof HIRAGANA_LIST !== "undefined" && Array.isArray(HIRAGANA_LIST))
+        const list = (typeof HIRAGANA_LIST !== "undefined" && Array.isArray(HIRAGANA_LIST) && HIRAGANA_LIST.length > 0)
           ? HIRAGANA_LIST
           : DEFAULT_HIRAGANA_LIST;
         return list[Math.floor(Math.random() * list.length)];
@@ -1856,10 +1849,34 @@
         return /^[ぁ-んー]$/.test(str);
       }
 
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
       // =====================================================================
       // 2. トップ画面 ＆ セッション復帰確認
       // =====================================================================
       const SESSION_KEY = "asakara_session_v1";
+
+      function saveSession() {
+        if (!onlineState.roomId || !onlineState.playerId) return;
+        localStorage.setItem(SESSION_KEY, JSON.stringify({
+          roomId: onlineState.roomId,
+          nickname: onlineState.nickname,
+          isHost: onlineState.isHost,
+          playerId: onlineState.playerId
+        }));
+      }
+
+      function clearSession() {
+        localStorage.removeItem(SESSION_KEY);
+        $("reconnect-banner").classList.add("hidden");
+      }
 
       function checkSavedSession() {
         try {
@@ -1873,7 +1890,6 @@
         } catch (e) {}
       }
 
-      // URLパラメータ ?room=XXXXXX があれば自動で入室タブを開く
       function checkUrlRoomParam() {
         const params = new URLSearchParams(window.location.search);
         const roomParam = params.get("room");
@@ -1889,18 +1905,15 @@
       $("btn-open-howto").onclick = () => $("modal-howto").classList.remove("hidden");
       $("btn-close-howto").onclick = () => $("modal-howto").classList.add("hidden");
 
-      $("btn-reconnect-dismiss").onclick = () => {
-        localStorage.removeItem(SESSION_KEY);
-        $("reconnect-banner").classList.add("hidden");
-      };
+      $("btn-reconnect-dismiss").onclick = () => clearSession();
 
-      $("btn-reconnect-join").onclick = () => {
+      $("btn-reconnect-join").onclick = async () => {
         try {
           const data = JSON.parse(localStorage.getItem(SESSION_KEY));
           if (data) {
             $("online-nickname").value = data.nickname;
             $("join-room-id").value = data.roomId;
-            enterOnlineRoom(data.roomId, data.nickname, data.isHost, data.playerId);
+            await reconnectOnlineRoom(data);
           }
         } catch (e) {}
       };
@@ -1909,13 +1922,13 @@
       // 3. オフラインお題メーカー・タイマー・簡易スコアメモ
       // =====================================================================
       const offlineState = {
-        charMode: "random", // "random" | "manual"
+        charMode: "random",
         usedTexts: new Set(),
         count: 0,
         timerTotalSec: 60,
         timerRemainingSec: 60,
         timerInterval: null,
-        players: [] // { id, name, score }
+        players: []
       };
 
       $("btn-offline-back").onclick = () => {
@@ -1988,7 +2001,6 @@
         $("offline-custom-box").classList.add("hidden");
       };
 
-      // オフラインタイマー制御
       function updateOfflineTimerUI() {
         const m = String(Math.floor(offlineState.timerRemainingSec / 60)).padStart(2, "0");
         const s = String(offlineState.timerRemainingSec % 60).padStart(2, "0");
@@ -2025,9 +2037,7 @@
         offlineState.timerInterval = setInterval(() => {
           offlineState.timerRemainingSec -= 1;
           updateOfflineTimerUI();
-          if (offlineState.timerRemainingSec <= 0) {
-            stopOfflineTimer();
-          }
+          if (offlineState.timerRemainingSec <= 0) stopOfflineTimer();
         }, 1000);
       };
 
@@ -2043,7 +2053,6 @@
         updateOfflineTimerUI();
       };
 
-      // 簡易スコアメモ
       function renderOfflineScores() {
         const list = $("offline-score-list");
         list.innerHTML = "";
@@ -2068,8 +2077,8 @@
       }
 
       $("btn-offline-add-player").onclick = () => {
-        if (offlineState.players.length >= 10) {
-          alert("プレイヤーは最大10人まで追加できます。");
+        if (offlineState.players.length >= MAX_PLAYERS) {
+          alert(`プレイヤーは最大${MAX_PLAYERS}人まで追加できます。`);
           return;
         }
         const name = $("offline-player-name-input").value.trim();
@@ -2100,7 +2109,7 @@
       };
 
       // =====================================================================
-      // 4. オンライン：ロビー設定 ＆ 進行エンジン（UI動作確認＋Supabase拡張対応）
+      // 4. オンライン状態管理 ＆ Supabase Realtime 連携
       // =====================================================================
       const onlineState = {
         roomId: "",
@@ -2109,21 +2118,25 @@
         isHost: false,
         settings: {
           rounds: 8,
-          mode: "normal", // "normal" | "target"
-          parentRule: "rotate", // "rotate" | "fixed"
+          mode: "normal",
+          parentRule: "rotate",
           customTitle: "",
           genre: "all",
-          charMode: "random", // "random" | "manual"
-          timerSec: 0 // 0 = 無制限
+          charMode: "random",
+          timerSec: 0
         },
-        players: [], // { id, name, isHost, score, isParent, status, answer, opened, reactions: { clap, laugh, think } }
+        players: [],
         currentRound: 1,
-        phase: "waiting", // "waiting" | "char_input" | "answer_input" | "open_cards" | "judge" | "round_result" | "final"
+        phase: "waiting",
         currentChar: "あ",
         currentQuestion: "",
         usedQuestionTexts: new Set(),
         selectedVotes: new Set(),
-        history: [] // { round, question, parentName, parentAnswer, winners: [{name, answer}] }
+        history: [],
+        realtimeChannel: null,
+        pollTimer: null,
+        roundTimerInterval: null,
+        roundRemainingSec: 0
       };
 
       function switchLobbyTab(tab) {
@@ -2150,11 +2163,7 @@
 
       document.querySelectorAll('input[name="game-mode"]').forEach(radio => {
         radio.onchange = (e) => {
-          if (e.target.value === "target") {
-            $("target-mode-options").classList.remove("hidden");
-          } else {
-            $("target-mode-options").classList.add("hidden");
-          }
+          $("target-mode-options").classList.toggle("hidden", e.target.value !== "target");
         };
       });
 
@@ -2198,7 +2207,27 @@
         return res;
       }
 
-      $("btn-create-room-submit").onclick = () => {
+      function generatePlayerId() {
+        return "p_" + Math.random().toString(36).substring(2, 10) + "_" + Date.now().toString(36);
+      }
+
+      function cleanupSubscriptions() {
+        if (onlineState.realtimeChannel && supabaseClient) {
+          supabaseClient.removeChannel(onlineState.realtimeChannel);
+          onlineState.realtimeChannel = null;
+        }
+        if (onlineState.pollTimer) {
+          clearInterval(onlineState.pollTimer);
+          onlineState.pollTimer = null;
+        }
+        if (onlineState.roundTimerInterval) {
+          clearInterval(onlineState.roundTimerInterval);
+          onlineState.roundTimerInterval = null;
+        }
+      }
+
+      // ルーム作成
+      $("btn-create-room-submit").onclick = async () => {
         const nickname = $("online-nickname").value.trim();
         if (!nickname) {
           alert("ニックネームを入力してください！");
@@ -2209,22 +2238,76 @@
         const tMin = parseInt($("setting-timer-min").value || "0", 10);
         const tSec = parseInt($("setting-timer-sec").value || "0", 10);
 
-        onlineState.settings = {
+        const settings = {
           rounds: parseInt($("setting-rounds").value, 10),
           mode,
           parentRule: onlineState.settings.parentRule,
           customTitle: $("setting-custom-title").value.trim(),
           genre: $("setting-genre").value,
           charMode: onlineState.settings.charMode,
-          timerSec: timerEnabled ? (tMin * 60 + tSec) : 0
+          timerSec: timerEnabled ? Math.max(0, tMin * 60 + tSec) : 0
         };
 
         const roomId = generateRoomCode();
-        const playerId = "p_" + Date.now();
-        enterOnlineRoom(roomId, nickname, true, playerId);
+        const playerId = generatePlayerId();
+
+        onlineState.roomId = roomId;
+        onlineState.nickname = nickname;
+        onlineState.isHost = true;
+        onlineState.playerId = playerId;
+        onlineState.settings = settings;
+        onlineState.currentRound = 1;
+        onlineState.phase = "waiting";
+        onlineState.history = [];
+        onlineState.usedQuestionTexts = new Set();
+        onlineState.players = [{
+          id: playerId,
+          room_id: roomId,
+          name: nickname,
+          is_host: true,
+          is_parent: true,
+          score: 0,
+          answer_status: "typing",
+          answer_text: "",
+          is_opened: false,
+          reactions: { clap: 0, laugh: 0, think: 0 },
+          selected_votes: []
+        }];
+
+        if (supabaseClient) {
+          const { error: roomErr } = await supabaseClient.from("rooms").insert({
+            id: roomId,
+            host_id: playerId,
+            status: "waiting",
+            phase: "waiting",
+            current_round: 1,
+            total_rounds: settings.rounds,
+            current_char: "",
+            current_question: "",
+            used_questions: [],
+            settings,
+            history: []
+          });
+          if (roomErr) {
+            alert("ルーム作成に失敗しました: " + roomErr.message);
+            return;
+          }
+
+          const { error: pErr } = await supabaseClient.from("players").insert(onlineState.players[0]);
+          if (pErr) {
+            alert("参加者登録に失敗しました: " + pErr.message);
+            return;
+          }
+        }
+
+        saveSession();
+        subscribeRoomRealtime(roomId);
+        renderWaitingRoom();
+        showScreen("screen-waiting");
       };
 
-      $("btn-join-room-submit").onclick = () => {
+      // ルーム入室
+      $("btn-join-room-submit").onclick = async () => {
         const nickname = $("online-nickname").value.trim();
         const roomId = $("join-room-id").value.trim().toUpperCase();
         if (!nickname) {
@@ -2235,43 +2318,218 @@
           alert("ルームIDを正しく入力してください！");
           return;
         }
-        const playerId = "p_" + Date.now();
-        enterOnlineRoom(roomId, nickname, false, playerId);
-      };
 
-      function enterOnlineRoom(roomId, nickname, isHost, playerId) {
-        onlineState.roomId = roomId;
-        onlineState.nickname = nickname;
-        onlineState.isHost = isHost;
-        onlineState.playerId = playerId;
-
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ roomId, nickname, isHost, playerId }));
-
-        // ローカル動作確認用プレイヤーリスト初期化（Supabase未接続時も全画面テスト可能）
-        onlineState.players = [
-          {
-            id: playerId,
-            name: nickname,
-            isHost: isHost,
-            score: 0,
-            isParent: true,
-            status: "typing",
-            answer: "",
-            opened: false,
-            reactions: { clap: 0, laugh: 0, think: 0 }
-          }
-        ];
-
-        // テストしやすいよう、Supabase未接続時はダミーの仲間2人を追加
         if (!supabaseClient) {
-          onlineState.players.push(
-            { id: "bot_1", name: "はなこ(テスト)", isHost: false, score: 0, isParent: false, status: "done", answer: "あしか", opened: false, reactions: { clap: 0, laugh: 0, think: 0 } },
-            { id: "bot_2", name: "けんた(テスト)", isHost: false, score: 0, isParent: false, status: "done", answer: "ありくい", opened: false, reactions: { clap: 0, laugh: 0, think: 0 } }
-          );
+          alert("Supabaseクライアントが初期化されていません。");
+          return;
         }
 
-        renderWaitingRoom();
-        showScreen("screen-waiting");
+        const { data: roomData, error: rErr } = await supabaseClient
+          .from("rooms")
+          .select("*")
+          .eq("id", roomId)
+          .single();
+
+        if (rErr || !roomData) {
+          alert("該当するルームが見つかりませんでした。ルームIDをご確認ください。");
+          return;
+        }
+
+        const { data: existingPlayers } = await supabaseClient
+          .from("players")
+          .select("*")
+          .eq("room_id", roomId);
+
+        const currentCount = (existingPlayers || []).length;
+        if (currentCount >= MAX_PLAYERS) {
+          alert(`このルームは満員（最大${MAX_PLAYERS}人）です。`);
+          return;
+        }
+
+        const playerId = generatePlayerId();
+        const newPlayer = {
+          id: playerId,
+          room_id: roomId,
+          name: nickname,
+          is_host: false,
+          is_parent: false,
+          score: 0,
+          answer_status: "typing",
+          answer_text: "",
+          is_opened: false,
+          reactions: { clap: 0, laugh: 0, think: 0 },
+          selected_votes: []
+        };
+
+        const { error: insErr } = await supabaseClient.from("players").insert(newPlayer);
+        if (insErr) {
+          alert("ルーム参加に失敗しました: " + insErr.message);
+          return;
+        }
+
+        onlineState.roomId = roomId;
+        onlineState.nickname = nickname;
+        onlineState.isHost = false;
+        onlineState.playerId = playerId;
+
+        saveSession();
+        subscribeRoomRealtime(roomId);
+        await syncRoomFromDb();
+        routeByPhase();
+      };
+
+      // 前回セッションからの復帰
+      async function reconnectOnlineRoom(sessionData) {
+        if (!supabaseClient) return;
+        const { data: roomData } = await supabaseClient
+          .from("rooms")
+          .select("*")
+          .eq("id", sessionData.roomId)
+          .single();
+
+        if (!roomData) {
+          alert("前回のルームは終了したか存在しません。");
+          clearSession();
+          return;
+        }
+
+        onlineState.roomId = sessionData.roomId;
+        onlineState.nickname = sessionData.nickname;
+        onlineState.isHost = Boolean(sessionData.isHost);
+        onlineState.playerId = sessionData.playerId;
+
+        // 自分がplayersテーブルに居なければ再登録
+        const { data: existing } = await supabaseClient
+          .from("players")
+          .select("id")
+          .eq("room_id", sessionData.roomId)
+          .eq("id", sessionData.playerId);
+
+        if (!existing || existing.length === 0) {
+          const { data: allP } = await supabaseClient.from("players").select("id").eq("room_id", sessionData.roomId);
+          if ((allP || []).length < MAX_PLAYERS) {
+            await supabaseClient.from("players").insert({
+              id: sessionData.playerId,
+              room_id: sessionData.roomId,
+              name: sessionData.nickname,
+              is_host: Boolean(sessionData.isHost),
+              is_parent: false,
+              score: 0,
+              answer_status: "typing",
+              answer_text: "",
+              is_opened: false,
+              reactions: { clap: 0, laugh: 0, think: 0 },
+              selected_votes: []
+            });
+          }
+        }
+
+        subscribeRoomRealtime(sessionData.roomId);
+        await syncRoomFromDb();
+        routeByPhase();
+      }
+
+      // DBから最新のルーム＆参加者状態を取得して画面反映
+      async function syncRoomFromDb() {
+        if (!supabaseClient || !onlineState.roomId) return;
+
+        const { data: room } = await supabaseClient
+          .from("rooms")
+          .select("*")
+          .eq("id", onlineState.roomId)
+          .single();
+
+        const { data: players } = await supabaseClient
+          .from("players")
+          .select("*")
+          .eq("room_id", onlineState.roomId)
+          .order("joined_at", { ascending: true });
+
+        if (!room) return;
+
+        const prevPhase = onlineState.phase;
+        const prevRound = onlineState.currentRound;
+
+        onlineState.settings = { ...onlineState.settings, ...(room.settings || {}) };
+        onlineState.currentRound = room.current_round || 1;
+        onlineState.phase = room.phase || "waiting";
+        onlineState.currentChar = room.current_char || "あ";
+        onlineState.currentQuestion = room.current_question || "";
+        onlineState.usedQuestionTexts = new Set(room.used_questions || []);
+        onlineState.history = room.history || [];
+        onlineState.players = (players || []).map(p => ({
+          id: p.id,
+          name: p.name,
+          isHost: Boolean(p.is_host),
+          isParent: Boolean(p.is_parent),
+          score: Number(p.score || 0),
+          status: p.answer_status || "typing",
+          answer: p.answer_text || "",
+          opened: Boolean(p.is_opened),
+          reactions: p.reactions || { clap: 0, laugh: 0, think: 0 },
+          selectedVotes: Array.isArray(p.selected_votes) ? p.selected_votes : []
+        }));
+
+        const me = onlineState.players.find(p => p.id === onlineState.playerId);
+        if (me) {
+          onlineState.isHost = me.isHost;
+          // 自分の投票選択をDBと同期
+          if (onlineState.phase === "judge") {
+            onlineState.selectedVotes = new Set(me.selectedVotes);
+          }
+        }
+
+        // ラウンドが変わったら入力欄をクリア
+        if (prevRound !== onlineState.currentRound || (prevPhase === "char_input" && onlineState.phase === "answer_input")) {
+          $("my-answer-input").value = "";
+          $("my-answer-submitted-msg").classList.add("hidden");
+          $("char-mismatch-warning").classList.add("hidden");
+          if (prevRound !== onlineState.currentRound) {
+            onlineState.selectedVotes.clear();
+          }
+        }
+
+        routeByPhase();
+      }
+
+      function routeByPhase() {
+        if (onlineState.phase === "waiting") {
+          renderWaitingRoom();
+          showScreen("screen-waiting");
+          return;
+        }
+        if (onlineState.phase === "final") {
+          renderFinalScreen();
+          showScreen("screen-final");
+          return;
+        }
+        showScreen("screen-game");
+        updateGameHeader();
+        renderPhase();
+      }
+
+      function subscribeRoomRealtime(roomId) {
+        cleanupSubscriptions();
+        if (!supabaseClient) return;
+
+        onlineState.realtimeChannel = supabaseClient
+          .channel(`room_sync_${roomId}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
+            () => syncRoomFromDb()
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "players", filter: `room_id=eq.${roomId}` },
+            () => syncRoomFromDb()
+          )
+          .subscribe();
+
+        // Realtimeイベント取りこぼし防止の軽量ポーリング（2.5秒ごと）
+        onlineState.pollTimer = setInterval(() => {
+          syncRoomFromDb();
+        }, 2500);
       }
 
       // =====================================================================
@@ -2279,7 +2537,7 @@
       // =====================================================================
       function renderWaitingRoom() {
         $("waiting-room-id").textContent = onlineState.roomId;
-        $("waiting-player-count").textContent = `${onlineState.players.length} / 10人`;
+        $("waiting-player-count").textContent = `${onlineState.players.length} / ${MAX_PLAYERS}人`;
 
         const s = onlineState.settings;
         const modeLabel = s.mode === "target"
@@ -2295,25 +2553,32 @@
         `;
 
         const isFixedTarget = s.mode === "target" && s.parentRule === "fixed";
-        $("waiting-fixed-parent-hint").classList.toggle("hidden", !isFixedTarget);
+        $("waiting-fixed-parent-hint").classList.toggle("hidden", !isFixedTarget || !onlineState.isHost);
 
         const list = $("waiting-member-list");
         list.innerHTML = "";
         onlineState.players.forEach(p => {
           const li = document.createElement("li");
-          li.className = "member-item" + (isFixedTarget && p.isParent ? " is-parent" : "");
+          li.className = "member-item" + (s.mode === "target" && p.isParent ? " is-parent" : "");
           li.innerHTML = `
             <span><strong>${escapeHtml(p.name)}</strong></span>
             <div class="member-badges">
               ${p.isHost ? '<span class="tag-host">👑 ホスト</span>' : ""}
-              ${isFixedTarget && p.isParent ? '<span class="tag-parent">🎯 主役(親)</span>' : ""}
+              ${s.mode === "target" && p.isParent ? '<span class="tag-parent">🎯 親</span>' : ""}
             </div>
           `;
           if (isFixedTarget && onlineState.isHost) {
             li.style.cursor = "pointer";
-            li.onclick = () => {
-              onlineState.players.forEach(pl => pl.isParent = (pl.id === p.id));
-              renderWaitingRoom();
+            li.onclick = async () => {
+              if (!supabaseClient) return;
+              for (const pl of onlineState.players) {
+                await supabaseClient
+                  .from("players")
+                  .update({ is_parent: pl.id === p.id })
+                  .eq("room_id", onlineState.roomId)
+                  .eq("id", pl.id);
+              }
+              await syncRoomFromDb();
             };
           }
           list.appendChild(li);
@@ -2346,16 +2611,24 @@
 
       $("btn-leave-waiting").onclick = async () => {
         const ok = await showConfirm("ルーム退出", "待機ルームから退出しますか？");
-        if (ok) {
-          localStorage.removeItem(SESSION_KEY);
-          showScreen("screen-top");
+        if (!ok) return;
+        if (supabaseClient && onlineState.roomId && onlineState.playerId) {
+          await supabaseClient
+            .from("players")
+            .delete()
+            .eq("room_id", onlineState.roomId)
+            .eq("id", onlineState.playerId);
         }
+        cleanupSubscriptions();
+        clearSession();
+        showScreen("screen-top");
       };
 
       // =====================================================================
-      // 6. ゲーム開始 ＆ 各フェーズ進行ロジック
+      // 6. ラウンド開始 ＆ 各フェーズ進行ロジック
       // =====================================================================
       $("btn-start-game").onclick = async () => {
+        if (!onlineState.isHost) return;
         if (onlineState.players.length < 2) {
           alert("2人以上集まると開始できます！");
           return;
@@ -2363,55 +2636,92 @@
         const ok = await showConfirm("ゲーム開始", `全${onlineState.settings.rounds}問でゲームを開始しますか？`);
         if (!ok) return;
 
-        onlineState.currentRound = 1;
-        onlineState.history = [];
-        onlineState.usedQuestionTexts.clear();
-        onlineState.players.forEach(p => p.score = 0);
-        startRound(1);
+        // 全員スコア0リセット
+        if (supabaseClient) {
+          await supabaseClient
+            .from("players")
+            .update({
+              score: 0,
+              answer_status: "typing",
+              answer_text: "",
+              is_opened: false,
+              reactions: { clap: 0, laugh: 0, think: 0 },
+              selected_votes: []
+            })
+            .eq("room_id", onlineState.roomId);
+        }
+
+        await setupRoundInDb(1, []);
       };
 
-      function startRound(roundNum) {
-        onlineState.currentRound = roundNum;
-        onlineState.selectedVotes.clear();
+      async function setupRoundInDb(roundNum, existingHistory) {
+        if (!supabaseClient) return;
 
-        // ターゲットモード親ローテーション設定
+        // ターゲットモード（1問交代）の親設定
         if (onlineState.settings.mode === "target" && onlineState.settings.parentRule === "rotate") {
           const parentIdx = (roundNum - 1) % onlineState.players.length;
-          onlineState.players.forEach((p, idx) => p.isParent = (idx === parentIdx));
-        }
-
-        // 各プレイヤーの回答リセット
-        onlineState.players.forEach(p => {
-          if (p.id === onlineState.playerId) {
-            p.status = "typing";
-            p.answer = "";
-            p.opened = false;
-            p.reactions = { clap: 0, laugh: 0, think: 0 };
-          } else if (!supabaseClient) {
-            // デモ用ボット回答自動セット
-            p.status = "done";
-            p.opened = false;
-            p.reactions = { clap: 0, laugh: 0, think: 0 };
+          for (let i = 0; i < onlineState.players.length; i++) {
+            await supabaseClient
+              .from("players")
+              .update({
+                is_parent: i === parentIdx,
+                answer_status: "typing",
+                answer_text: "",
+                is_opened: false,
+                reactions: { clap: 0, laugh: 0, think: 0 },
+                selected_votes: []
+              })
+              .eq("room_id", onlineState.roomId)
+              .eq("id", onlineState.players[i].id);
           }
-        });
-
-        $("my-answer-input").value = "";
-        $("my-answer-submitted-msg").classList.add("hidden");
-        $("char-mismatch-warning").classList.add("hidden");
-
-        showScreen("screen-game");
-        updateGameHeader();
+        } else {
+          await supabaseClient
+            .from("players")
+            .update({
+              answer_status: "typing",
+              answer_text: "",
+              is_opened: false,
+              reactions: { clap: 0, laugh: 0, think: 0 },
+              selected_votes: []
+            })
+            .eq("room_id", onlineState.roomId);
+        }
 
         if (onlineState.settings.charMode === "manual") {
-          onlineState.phase = "char_input";
-          renderPhase();
+          await supabaseClient
+            .from("rooms")
+            .update({
+              status: "playing",
+              phase: "char_input",
+              current_round: roundNum,
+              current_char: "",
+              current_question: "",
+              history: existingHistory,
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", onlineState.roomId);
         } else {
-          prepareQuestionAndStartInput(getRandomHiragana());
+          const char = getRandomHiragana();
+          const question = pickNextQuestion(char);
+          await supabaseClient
+            .from("rooms")
+            .update({
+              status: "playing",
+              phase: "answer_input",
+              current_round: roundNum,
+              current_char: char,
+              current_question: question,
+              used_questions: Array.from(onlineState.usedQuestionTexts),
+              history: existingHistory,
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", onlineState.roomId);
         }
+
+        await syncRoomFromDb();
       }
 
-      function prepareQuestionAndStartInput(char) {
-        onlineState.currentChar = char;
+      function pickNextQuestion(char) {
         const pool = getQuestionPool(onlineState.settings.genre);
         let available = pool.filter(item => !onlineState.usedQuestionTexts.has(item.text));
         if (available.length === 0) {
@@ -2420,19 +2730,7 @@
         }
         const picked = available[Math.floor(Math.random() * available.length)];
         onlineState.usedQuestionTexts.add(picked.text);
-        onlineState.currentQuestion = picked.text.replaceAll("{char}", char);
-
-        // デモ用ボットにも頭文字に合わせた仮回答をセット
-        if (!supabaseClient) {
-          onlineState.players.forEach((p, i) => {
-            if (p.id !== onlineState.playerId) {
-              p.answer = i === 1 ? `${char}いおん` : `${char}わうわ`;
-            }
-          });
-        }
-
-        onlineState.phase = "answer_input";
-        renderPhase();
+        return picked.text.replaceAll("{char}", char);
       }
 
       function updateGameHeader() {
@@ -2447,6 +2745,12 @@
           banner.textContent = "朝までそれ正解（通常モード）";
           banner.classList.remove("target-active");
         }
+
+        if (onlineState.settings.timerSec > 0 && onlineState.phase === "answer_input") {
+          $("game-timer-badge").classList.remove("hidden");
+        } else {
+          $("game-timer-badge").classList.add("hidden");
+        }
       }
 
       function renderPhase() {
@@ -2455,7 +2759,7 @@
         if (onlineState.phase === "char_input") {
           $("phase-char-input").classList.remove("hidden");
           const me = onlineState.players.find(p => p.id === onlineState.playerId);
-          const canInput = onlineState.settings.mode === "target" ? (me && me.isParent) : onlineState.isHost;
+          const canInput = onlineState.settings.mode === "target" ? Boolean(me && me.isParent) : onlineState.isHost;
           $("char-input-controller").classList.toggle("hidden", !canInput);
           $("char-input-wait-msg").classList.toggle("hidden", canInput);
         }
@@ -2475,26 +2779,44 @@
         }
       }
 
-      $("btn-online-confirm-char").onclick = () => {
+      // ひらがな手動入力確定
+      $("btn-online-confirm-char").onclick = async () => {
         const val = $("online-manual-char-input").value.trim();
         if (!val || !isHiragana(val)) {
           alert("ひらがな1文字を入力してください！");
           return;
         }
         $("online-manual-char-input").value = "";
-        prepareQuestionAndStartInput(val);
+        const question = pickNextQuestion(val);
+
+        if (supabaseClient) {
+          await supabaseClient
+            .from("rooms")
+            .update({
+              phase: "answer_input",
+              current_char: val,
+              current_question: question,
+              used_questions: Array.from(onlineState.usedQuestionTexts),
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", onlineState.roomId);
+          await syncRoomFromDb();
+        }
       };
 
       // ホスト自由お題変更
       $("btn-host-custom-question").onclick = () => $("game-custom-question-box").classList.remove("hidden");
       $("btn-game-custom-cancel").onclick = () => $("game-custom-question-box").classList.add("hidden");
-      $("btn-game-custom-apply").onclick = () => {
+      $("btn-game-custom-apply").onclick = async () => {
         const q = $("game-custom-question-input").value.trim();
-        if (!q) return;
-        onlineState.currentQuestion = q;
-        $("game-question-text").textContent = q;
+        if (!q || !supabaseClient) return;
+        await supabaseClient
+          .from("rooms")
+          .update({ current_question: q, updated_at: new Date().toISOString() })
+          .eq("id", onlineState.roomId);
         $("game-custom-question-input").value = "";
         $("game-custom-question-box").classList.add("hidden");
+        await syncRoomFromDb();
       };
 
       function renderStatusChips() {
@@ -2511,10 +2833,9 @@
         $("answer-progress-text").textContent = `${doneCount} / ${onlineState.players.length}人 完了`;
       }
 
-      // 頭文字チェック警告（リアルタイム）
       $("my-answer-input").oninput = (e) => {
         const val = e.target.value.trim();
-        if (val.length > 0 && !val.startsWith(onlineState.currentChar)) {
+        if (val.length > 0 && onlineState.currentChar && !val.startsWith(onlineState.currentChar)) {
           $("char-mismatch-warning").textContent = `⚠️ 「${onlineState.currentChar}」から始まっていませんが、このまま送信しますか？`;
           $("char-mismatch-warning").classList.remove("hidden");
         } else {
@@ -2523,37 +2844,42 @@
       };
 
       // 回答送信
-      $("btn-submit-answer").onclick = () => {
+      $("btn-submit-answer").onclick = async () => {
         const val = $("my-answer-input").value.trim();
         if (!val) {
           alert("回答を入力してください！");
           return;
         }
-        const me = onlineState.players.find(p => p.id === onlineState.playerId);
-        if (me) {
-          me.answer = val;
-          me.status = "done";
-        }
-        $("my-answer-submitted-msg").classList.remove("hidden");
-        renderStatusChips();
+        if (!supabaseClient) return;
 
-        // 全員回答完了したら個別オープンフェーズへ移行
-        if (onlineState.players.every(p => p.status === "done")) {
-          setTimeout(() => {
-            onlineState.phase = "open_cards";
-            renderPhase();
-          }, 500);
+        await supabaseClient
+          .from("players")
+          .update({
+            answer_text: val,
+            answer_status: "done"
+          })
+          .eq("room_id", onlineState.roomId)
+          .eq("id", onlineState.playerId);
+
+        $("my-answer-submitted-msg").classList.remove("hidden");
+        await syncRoomFromDb();
+
+        // 全員回答完了したら個別オープンフェーズへ移行（ホストまたは全員完了検知側が更新）
+        if (onlineState.players.length > 0 && onlineState.players.every(p => p.status === "done")) {
+          await supabaseClient
+            .from("rooms")
+            .update({ phase: "open_cards", updated_at: new Date().toISOString() })
+            .eq("id", onlineState.roomId);
+          await syncRoomFromDb();
         }
       };
 
-      // カード一覧・個別オープン・プレゼン判定・ラウンド結果描画
       function renderCardsBoard() {
         const me = onlineState.players.find(p => p.id === onlineState.playerId);
         const isTargetMode = onlineState.settings.mode === "target";
-        const allOpened = onlineState.players.every(p => p.opened);
+        const allOpened = onlineState.players.length > 0 && onlineState.players.every(p => p.opened);
         const nonParentsOpened = onlineState.players.filter(p => !p.isParent).every(p => p.opened);
 
-        // フェーズラベル・説明文
         if (onlineState.phase === "open_cards") {
           $("board-phase-label").textContent = "🃏 個別オープンフェーズ";
           $("board-instruction-text").textContent = isTargetMode
@@ -2569,7 +2895,6 @@
           $("board-instruction-text").textContent = "「それ正解！」に選ばれたプレイヤーに +1 pt が加算されました！";
         }
 
-        // 自分のオープンボタン制御
         const showMyOpenBox = onlineState.phase === "open_cards" && me && !me.opened;
         $("my-open-control-box").classList.toggle("hidden", !showMyOpenBox);
         if (showMyOpenBox) {
@@ -2579,17 +2904,23 @@
           $("parent-open-lock-msg").classList.toggle("hidden", !lockedForParent);
         }
 
-        // ホスト用一斉オープンボタン
         $("host-force-open-box").classList.toggle("hidden", !(onlineState.phase === "open_cards" && onlineState.isHost && !allOpened));
 
-        // カードグリッド描画
+        // 直近ラウンドの正解ID一覧
+        const latestHist = onlineState.history[onlineState.history.length - 1];
+        const winnerIds = new Set(
+          (onlineState.phase === "round_result" && latestHist && Array.isArray(latestHist.winnerIds))
+            ? latestHist.winnerIds
+            : []
+        );
+
         const grid = $("answers-card-grid");
         grid.innerHTML = "";
         const parentObj = onlineState.players.find(p => p.isParent);
 
         onlineState.players.forEach(p => {
           const card = document.createElement("div");
-          const isWinner = onlineState.phase === "round_result" && onlineState.selectedVotes.has(p.id);
+          const isWinner = onlineState.phase === "round_result" && winnerIds.has(p.id);
           const isSelected = onlineState.phase === "judge" && onlineState.selectedVotes.has(p.id);
 
           card.className = "answer-card"
@@ -2609,10 +2940,9 @@
               <div class="answer-card-body">🔒 まだオープンしていません</div>
             `;
           } else {
-            // 判定フェーズでの選択ボタン表示条件
             let judgeHtml = "";
             if (onlineState.phase === "judge") {
-              const canSelectThis = isTargetMode ? (me && me.isParent) : (p.id !== onlineState.playerId);
+              const canSelectThis = isTargetMode ? Boolean(me && me.isParent) : (p.id !== onlineState.playerId);
               if (canSelectThis) {
                 const checked = onlineState.selectedVotes.has(p.id);
                 judgeHtml = `
@@ -2625,7 +2955,6 @@
               }
             }
 
-            // 結果フェーズでのバッジ
             let resultHtml = "";
             if (isWinner) {
               const isExact = isTargetMode && parentObj && !p.isParent && p.answer === parentObj.answer;
@@ -2644,9 +2973,9 @@
               </div>
               <div class="answer-card-body">${escapeHtml(p.answer)}</div>
               <div class="reaction-bar">
-                <button class="reaction-btn" data-react-id="${p.id}" data-type="clap">👏 ${p.reactions.clap}</button>
-                <button class="reaction-btn" data-react-id="${p.id}" data-type="laugh">😂 ${p.reactions.laugh}</button>
-                <button class="reaction-btn" data-react-id="${p.id}" data-type="think">🤔 ${p.reactions.think}</button>
+                <button class="reaction-btn" data-react-id="${p.id}" data-type="clap">👏 ${p.reactions.clap || 0}</button>
+                <button class="reaction-btn" data-react-id="${p.id}" data-type="laugh">😂 ${p.reactions.laugh || 0}</button>
+                <button class="reaction-btn" data-react-id="${p.id}" data-type="think">🤔 ${p.reactions.think || 0}</button>
               </div>
               ${judgeHtml}
               ${resultHtml}
@@ -2656,8 +2985,7 @@
           grid.appendChild(card);
         });
 
-        // フッターボタン制御
-        const canJudge = onlineState.phase === "judge" && (isTargetMode ? (me && me.isParent) : true);
+        const canJudge = onlineState.phase === "judge" && (isTargetMode ? Boolean(me && me.isParent) : true);
         $("phase-judge-footer").classList.toggle("hidden", onlineState.phase !== "judge");
         $("btn-confirm-judge").classList.toggle("hidden", !canJudge);
         $("judge-wait-msg").classList.toggle("hidden", canJudge);
@@ -2665,58 +2993,74 @@
         $("phase-result-footer").classList.toggle("hidden", onlineState.phase !== "round_result");
         $("btn-next-round").classList.toggle("hidden", !onlineState.isHost);
         $("result-wait-msg").classList.toggle("hidden", onlineState.isHost);
-        if (onlineState.currentRound >= onlineState.settings.rounds) {
-          $("btn-next-round").textContent = "🏆 最終結果発表へ進む！";
-        } else {
-          $("btn-next-round").textContent = "➡️ 次の問題へ進む";
-        }
+        $("btn-next-round").textContent = (onlineState.currentRound >= onlineState.settings.rounds)
+          ? "🏆 最終結果発表へ進む！"
+          : "➡️ 次の問題へ進む";
       }
 
-      // 自分の回答をオープン（確認ポップアップ付き）
+      // 自分の回答オープン
       $("btn-open-my-answer").onclick = async () => {
         const ok = await showConfirm("回答オープン確認", "自分の回答を全員にオープンしますか？");
-        if (!ok) return;
+        if (!ok || !supabaseClient) return;
 
-        const me = onlineState.players.find(p => p.id === onlineState.playerId);
-        if (me) me.opened = true;
+        await supabaseClient
+          .from("players")
+          .update({ is_opened: true })
+          .eq("room_id", onlineState.roomId)
+          .eq("id", onlineState.playerId);
 
-        // デモ動作：自分が開いたらボットも順番にオープン
-        if (!supabaseClient) {
-          onlineState.players.forEach(p => {
-            if (!p.isParent) p.opened = true;
-          });
-          setTimeout(() => {
-            onlineState.players.forEach(p => p.opened = true);
-            onlineState.phase = "judge";
-            renderPhase();
-          }, 600);
+        await syncRoomFromDb();
+
+        if (onlineState.players.length > 0 && onlineState.players.every(p => p.opened)) {
+          await supabaseClient
+            .from("rooms")
+            .update({ phase: "judge", updated_at: new Date().toISOString() })
+            .eq("id", onlineState.roomId);
+          await syncRoomFromDb();
         }
-
-        if (onlineState.players.every(p => p.opened)) {
-          onlineState.phase = "judge";
-        }
-        renderPhase();
       };
 
-      // ホスト強制一斉オープン（確認ポップアップ付き）
+      // ホスト一斉オープン
       $("btn-host-force-open").onclick = async () => {
+        if (!onlineState.isHost || !supabaseClient) return;
         const ok = await showConfirm("全員一斉オープン", "まだ開いていない全員の回答を一斉にオープンしますか？");
         if (!ok) return;
-        onlineState.players.forEach(p => p.opened = true);
-        onlineState.phase = "judge";
-        renderPhase();
+
+        await supabaseClient
+          .from("players")
+          .update({ is_opened: true })
+          .eq("room_id", onlineState.roomId);
+
+        await supabaseClient
+          .from("rooms")
+          .update({ phase: "judge", updated_at: new Date().toISOString() })
+          .eq("id", onlineState.roomId);
+
+        await syncRoomFromDb();
       };
 
-      // カード内のリアクション＆投票選択クリック
-      $("answers-card-grid").onclick = (e) => {
+      // カード内リアクション＆投票選択
+      $("answers-card-grid").onclick = async (e) => {
+        if (!supabaseClient) return;
+
         const reactBtn = e.target.closest(".reaction-btn");
         if (reactBtn) {
           const pid = reactBtn.dataset.reactId;
           const type = reactBtn.dataset.type;
           const target = onlineState.players.find(p => p.id === pid);
           if (target) {
-            target.reactions[type] += 1;
-            renderCardsBoard();
+            const nextReactions = {
+              clap: Number(target.reactions.clap || 0),
+              laugh: Number(target.reactions.laugh || 0),
+              think: Number(target.reactions.think || 0)
+            };
+            nextReactions[type] += 1;
+            await supabaseClient
+              .from("players")
+              .update({ reactions: nextReactions })
+              .eq("room_id", onlineState.roomId)
+              .eq("id", pid);
+            await syncRoomFromDb();
           }
           return;
         }
@@ -2729,12 +3073,19 @@
           } else {
             onlineState.selectedVotes.add(vid);
           }
+          const votesArray = Array.from(onlineState.selectedVotes);
+          await supabaseClient
+            .from("players")
+            .update({ selected_votes: votesArray })
+            .eq("room_id", onlineState.roomId)
+            .eq("id", onlineState.playerId);
           renderCardsBoard();
         }
       };
 
-      // 投票／親の正解決定（確認ポップアップ付き）
+      // 投票／親の正解決定
       $("btn-confirm-judge").onclick = async () => {
+        if (!supabaseClient) return;
         if (onlineState.selectedVotes.size === 0) {
           alert("少なくとも1つ以上の回答を選択してください！");
           return;
@@ -2742,38 +3093,103 @@
         const ok = await showConfirm("判定の確定", "選択した回答で確定しますか？（確定後は変更できません）");
         if (!ok) return;
 
-        // ポイント加算（ターゲットモード時は親にポイント無し）
         const isTargetMode = onlineState.settings.mode === "target";
-        const winners = [];
-        onlineState.players.forEach(p => {
-          if (onlineState.selectedVotes.has(p.id)) {
-            if (!(isTargetMode && p.isParent)) {
-              p.score += 1;
+        const me = onlineState.players.find(p => p.id === onlineState.playerId);
+
+        // ターゲットモードは親の選択で即時確定／通常モードは自分の投票を保存し全員揃うかホスト確定で集計
+        if (isTargetMode && me && me.isParent) {
+          await finalizeRoundScoring(Array.from(onlineState.selectedVotes));
+        } else {
+          await supabaseClient
+            .from("players")
+            .update({ selected_votes: Array.from(onlineState.selectedVotes) })
+            .eq("room_id", onlineState.roomId)
+            .eq("id", onlineState.playerId);
+
+          await syncRoomFromDb();
+
+          // 通常モード：全員が投票済みなら集計確定（ホストが操作する場合は未投票でも集計可能にする）
+          const allVoted = onlineState.players.every(p => p.selectedVotes.length > 0);
+          if (allVoted || onlineState.isHost) {
+            const voteCounts = new Map();
+            onlineState.players.forEach(voter => {
+              voter.selectedVotes.forEach(targetId => {
+                if (targetId !== voter.id) {
+                  voteCounts.set(targetId, (voteCounts.get(targetId) || 0) + 1);
+                }
+              });
+            });
+            let maxVotes = 0;
+            voteCounts.forEach(cnt => { if (cnt > maxVotes) maxVotes = cnt; });
+            const topIds = [];
+            if (maxVotes > 0) {
+              voteCounts.forEach((cnt, pid) => {
+                if (cnt === maxVotes) topIds.push(pid);
+              });
             }
-            winners.push({ name: p.name, answer: p.answer });
+            await finalizeRoundScoring(topIds);
           }
-        });
+        }
+      };
+
+      async function finalizeRoundScoring(winnerIdList) {
+        if (!supabaseClient) return;
+        const isTargetMode = onlineState.settings.mode === "target";
+        const winnerSet = new Set(winnerIdList);
+        const winners = [];
+
+        for (const p of onlineState.players) {
+          if (winnerSet.has(p.id)) {
+            const addPt = !(isTargetMode && p.isParent);
+            const nextScore = addPt ? p.score + 1 : p.score;
+            if (addPt) {
+              await supabaseClient
+                .from("players")
+                .update({ score: nextScore })
+                .eq("room_id", onlineState.roomId)
+                .eq("id", p.id);
+            }
+            winners.push({ id: p.id, name: p.name, answer: p.answer });
+          }
+        }
 
         const parentObj = onlineState.players.find(p => p.isParent);
-        onlineState.history.push({
+        const newEntry = {
           round: onlineState.currentRound,
           question: onlineState.currentQuestion,
           parentName: isTargetMode && parentObj ? parentObj.name : null,
           parentAnswer: isTargetMode && parentObj ? parentObj.answer : null,
+          winnerIds: winnerIdList,
           winners
-        });
+        };
 
-        onlineState.phase = "round_result";
-        renderPhase();
-      };
+        // 同一ラウンドの重複追加防止
+        const filteredHist = onlineState.history.filter(h => h.round !== onlineState.currentRound);
+        const nextHistory = [...filteredHist, newEntry];
+
+        await supabaseClient
+          .from("rooms")
+          .update({
+            phase: "round_result",
+            history: nextHistory,
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", onlineState.roomId);
+
+        await syncRoomFromDb();
+      }
 
       // 次の問題へ ／ 最終結果へ
-      $("btn-next-round").onclick = () => {
+      $("btn-next-round").onclick = async () => {
+        if (!onlineState.isHost || !supabaseClient) return;
         if (onlineState.currentRound >= onlineState.settings.rounds) {
-          renderFinalScreen();
-          showScreen("screen-final");
+          await supabaseClient
+            .from("rooms")
+            .update({ status: "finished", phase: "final", updated_at: new Date().toISOString() })
+            .eq("id", onlineState.roomId);
+          await syncRoomFromDb();
         } else {
-          startRound(onlineState.currentRound + 1);
+          await setupRoundInDb(onlineState.currentRound + 1, onlineState.history);
         }
       };
 
@@ -2818,7 +3234,7 @@
         onlineState.history.forEach(item => {
           const div = document.createElement("div");
           div.className = "history-item";
-          const winText = item.winners.map(w => `「${escapeHtml(w.answer)}」(${escapeHtml(w.name)})`).join("、");
+          const winText = (item.winners || []).map(w => `「${escapeHtml(w.answer)}」(${escapeHtml(w.name)})`).join("、");
           const parentInfo = item.parentName
             ? `<div class="history-detail">🎯 親（${escapeHtml(item.parentName)}）の答え：「${escapeHtml(item.parentAnswer)}」</div>`
             : "";
@@ -2831,21 +3247,30 @@
         });
       }
 
-      $("btn-play-again").onclick = () => {
-        renderWaitingRoom();
-        showScreen("screen-waiting");
+      $("btn-play-again").onclick = async () => {
+        if (!supabaseClient) return;
+        if (onlineState.isHost) {
+          await supabaseClient
+            .from("rooms")
+            .update({
+              status: "waiting",
+              phase: "waiting",
+              current_round: 1,
+              current_char: "",
+              current_question: "",
+              used_questions: [],
+              history: [],
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", onlineState.roomId);
+        }
+        await syncRoomFromDb();
       };
 
-      $("btn-final-to-top").onclick = () => showScreen("screen-top");
-
-      function escapeHtml(str) {
-        return String(str)
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;")
-          .replaceAll('"', "&quot;")
-          .replaceAll("'", "&#39;");
-      }
+      $("btn-final-to-top").onclick = () => {
+        cleanupSubscriptions();
+        showScreen("screen-top");
+      };
 
       // 初期化実行
       checkSavedSession();
