@@ -43,6 +43,11 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    html {
+      scroll-behavior: auto;
+      overflow-anchor: none;
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
       background-color: var(--bg-color);
@@ -1089,7 +1094,7 @@
       border: 2px solid var(--border-color);
       border-radius: 14px;
       padding: 14px;
-      transition: all 0.2s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
       position: relative;
     }
 
@@ -1979,16 +1984,40 @@
         "ら","り","る","れ","ろ","わ"
       ];
 
+      const GENRE_LABELS = {
+        all: "🎲 オールランダム（全200問）",
+        classic: "👑 王道・定番（40問）",
+        love: "💕 恋愛・人間関係（40問）",
+        values: "💡 考え方・価値観（40問）",
+        oogiri: "🤣 大喜利・ユーモア（40問）",
+        food_culture: "🍽️ 食べ物・日常カルチャー（40問）"
+      };
+
       // =====================================================================
-      // 1. 共通ユーティリティ・モーダル制御
+      // 1. 共通ユーティリティ・モーダル制御（スクロール位置の勝手な移動を防止）
       // =====================================================================
       const $ = (id) => document.getElementById(id);
+      let activeScreenId = "screen-top";
 
-      function showScreen(screenId) {
-        document.querySelectorAll(".screen").forEach(el => el.classList.remove("active"));
-        const target = $(screenId);
-        if (target) target.classList.add("active");
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      function showScreen(screenId, resetScroll = false) {
+        const isScreenChanged = activeScreenId !== screenId;
+        activeScreenId = screenId;
+        document.querySelectorAll(".screen").forEach(el => {
+          el.classList.toggle("active", el.id === screenId);
+        });
+        if (isScreenChanged && resetScroll) {
+          window.scrollTo(0, 0);
+        }
+      }
+
+      // 現在のスクロール位置を保持したままDOM更新を実行するラッパー
+      function preserveScroll(fn) {
+        const prevX = window.scrollX;
+        const prevY = window.scrollY;
+        fn();
+        if (window.scrollX !== prevX || window.scrollY !== prevY) {
+          window.scrollTo(prevX, prevY);
+        }
       }
 
       function showConfirm(title, message) {
@@ -2096,13 +2125,13 @@
         const roomParam = params.get("room");
         if (roomParam) {
           $("join-room-id").value = roomParam.toUpperCase();
-          showScreen("screen-lobby");
+          showScreen("screen-lobby", true);
           switchLobbyTab("join");
         }
       }
 
-      $("btn-go-online").onclick = () => showScreen("screen-lobby");
-      $("btn-go-offline").onclick = () => showScreen("screen-offline");
+      $("btn-go-online").onclick = () => showScreen("screen-lobby", true);
+      $("btn-go-offline").onclick = () => showScreen("screen-offline", true);
       $("btn-open-howto").onclick = () => $("modal-howto").classList.remove("hidden");
       $("btn-close-howto").onclick = () => $("modal-howto").classList.add("hidden");
 
@@ -2138,7 +2167,7 @@
 
       $("btn-offline-back").onclick = () => {
         stopOfflineTimer();
-        showScreen("screen-top");
+        showScreen("screen-top", true);
       };
 
       $("btn-offline-char-random").onclick = () => {
@@ -2182,9 +2211,11 @@
 
         const formatted = picked.text.replaceAll("{char}", targetChar);
 
-        $("offline-question-genre-badge").textContent = `ジャンル：${picked.genreName}`;
-        $("offline-question-count").textContent = `出題数: ${offlineState.count}問`;
-        $("offline-question-box").textContent = formatted;
+        preserveScroll(() => {
+          $("offline-question-genre-badge").textContent = `ジャンル：${picked.genreName}`;
+          $("offline-question-count").textContent = `出題数: ${offlineState.count}問`;
+          $("offline-question-box").textContent = formatted;
+        });
       }
 
       $("btn-offline-next-question").onclick = () => drawOfflineQuestion(null, true);
@@ -2201,7 +2232,9 @@
         const nextChar = getRandomHiragana(offlineState.currentChar);
         offlineState.currentChar = nextChar;
         const formatted = offlineState.currentTemplate.replaceAll("{char}", nextChar);
-        $("offline-question-box").textContent = formatted;
+        preserveScroll(() => {
+          $("offline-question-box").textContent = formatted;
+        });
       };
 
       $("btn-offline-confirm-char").onclick = () => {
@@ -2227,11 +2260,13 @@
         offlineState.currentTemplate = "";
         offlineState.currentGenreName = "自由入力お題";
         offlineState.currentChar = "";
-        $("offline-question-genre-badge").textContent = "ジャンル：自由入力お題";
-        $("offline-question-count").textContent = `出題数: ${offlineState.count}問`;
-        $("offline-question-box").textContent = text;
-        $("offline-custom-input").value = "";
-        $("offline-custom-box").classList.add("hidden");
+        preserveScroll(() => {
+          $("offline-question-genre-badge").textContent = "ジャンル：自由入力お題";
+          $("offline-question-count").textContent = `出題数: ${offlineState.count}問`;
+          $("offline-question-box").textContent = text;
+          $("offline-custom-input").value = "";
+          $("offline-custom-box").classList.add("hidden");
+        });
       };
 
       function updateOfflineTimerUI() {
@@ -2287,25 +2322,27 @@
       };
 
       function renderOfflineScores() {
-        const list = $("offline-score-list");
-        list.innerHTML = "";
-        if (offlineState.players.length === 0) {
-          list.innerHTML = `<li class="hint-text" style="text-align:center; padding:8px;">プレイヤーを追加するとここで得点を記録できます</li>`;
-          return;
-        }
-        offlineState.players.forEach((p, idx) => {
-          const li = document.createElement("li");
-          li.className = "offline-score-item";
-          li.innerHTML = `
-            <span class="offline-player-name">${escapeHtml(p.name)}</span>
-            <div class="offline-score-controls">
-              <button class="btn btn-outline btn-xs" data-act="minus" data-idx="${idx}">-1</button>
-              <span class="offline-score-val">${p.score} pt</span>
-              <button class="btn btn-primary btn-xs" data-act="plus" data-idx="${idx}">+1</button>
-              <button class="btn btn-ghost btn-xs" data-act="del" data-idx="${idx}">✕</button>
-            </div>
-          `;
-          list.appendChild(li);
+        preserveScroll(() => {
+          const list = $("offline-score-list");
+          list.innerHTML = "";
+          if (offlineState.players.length === 0) {
+            list.innerHTML = `<li class="hint-text" style="text-align:center; padding:8px;">プレイヤーを追加するとここで得点を記録できます</li>`;
+            return;
+          }
+          offlineState.players.forEach((p, idx) => {
+            const li = document.createElement("li");
+            li.className = "offline-score-item";
+            li.innerHTML = `
+              <span class="offline-player-name">${escapeHtml(p.name)}</span>
+              <div class="offline-score-controls">
+                <button class="btn btn-outline btn-xs" data-act="minus" data-idx="${idx}">-1</button>
+                <span class="offline-score-val">${p.score} pt</span>
+                <button class="btn btn-primary btn-xs" data-act="plus" data-idx="${idx}">+1</button>
+                <button class="btn btn-ghost btn-xs" data-act="del" data-idx="${idx}">✕</button>
+              </div>
+            `;
+            list.appendChild(li);
+          });
         });
       }
 
@@ -2350,6 +2387,7 @@
         nickname: "",
         isHost: false,
         isDeletingRoom: false,
+        lastRenderFingerprint: "",
         settings: {
           rounds: 8,
           mode: "normal",
@@ -2385,7 +2423,7 @@
         }
       }
 
-      $("btn-lobby-back").onclick = () => showScreen("screen-top");
+      $("btn-lobby-back").onclick = () => showScreen("screen-top", true);
       $("tab-create-room").onclick = () => switchLobbyTab("create");
       $("tab-join-room").onclick = () => switchLobbyTab("join");
 
@@ -2486,11 +2524,12 @@
         onlineState.players = [];
         onlineState.history = [];
         onlineState.phase = "waiting";
+        onlineState.lastRenderFingerprint = "";
         clearSession();
 
         $("online-nickname").value = savedNick;
         onlineState.isDeletingRoom = false;
-        showScreen("screen-lobby");
+        showScreen("screen-lobby", true);
         switchLobbyTab("create");
       }
 
@@ -2531,6 +2570,7 @@
         onlineState.phase = "waiting";
         onlineState.history = [];
         onlineState.usedQuestionTexts = new Set();
+        onlineState.lastRenderFingerprint = "";
         onlineState.players = [{
           id: playerId,
           room_id: roomId,
@@ -2574,7 +2614,7 @@
         saveSession();
         subscribeRoomRealtime(roomId);
         renderWaitingRoom();
-        showScreen("screen-waiting");
+        showScreen("screen-waiting", true);
       };
 
       // ルーム入室
@@ -2641,11 +2681,11 @@
         onlineState.nickname = nickname;
         onlineState.isHost = false;
         onlineState.playerId = playerId;
+        onlineState.lastRenderFingerprint = "";
 
         saveSession();
         subscribeRoomRealtime(roomId);
-        await syncRoomFromDb();
-        routeByPhase();
+        await syncRoomFromDb(true);
       };
 
       // 前回セッションからの復帰
@@ -2667,6 +2707,7 @@
         onlineState.nickname = sessionData.nickname;
         onlineState.isHost = Boolean(sessionData.isHost);
         onlineState.playerId = sessionData.playerId;
+        onlineState.lastRenderFingerprint = "";
 
         const { data: existing } = await supabaseClient
           .from("players")
@@ -2694,12 +2735,11 @@
         }
 
         subscribeRoomRealtime(sessionData.roomId);
-        await syncRoomFromDb();
-        routeByPhase();
+        await syncRoomFromDb(true);
       }
 
-      // DBから最新のルーム＆参加者状態を取得して画面反映
-      async function syncRoomFromDb() {
+      // DBから最新のルーム＆参加者状態を取得して画面反映（状態差分があるときだけ再描画）
+      async function syncRoomFromDb(forceRender = false) {
         if (!supabaseClient || !onlineState.roomId || onlineState.isDeletingRoom) return;
 
         const { data: room, error: roomErr } = await supabaseClient
@@ -2713,8 +2753,9 @@
           clearSession();
           onlineState.roomId = "";
           onlineState.players = [];
+          onlineState.lastRenderFingerprint = "";
           alert("ホストによってルームが削除されました。ロビーに戻ります。");
-          showScreen("screen-lobby");
+          showScreen("screen-lobby", true);
           switchLobbyTab("join");
           return;
         }
@@ -2776,23 +2817,42 @@
           }
         }
 
-        routeByPhase();
+        const fingerprint = JSON.stringify({
+          phase: onlineState.phase,
+          round: onlineState.currentRound,
+          char: onlineState.currentChar,
+          question: onlineState.currentQuestion,
+          settings: onlineState.settings,
+          players: onlineState.players,
+          historyLen: onlineState.history.length,
+          myVotes: Array.from(onlineState.selectedVotes)
+        });
+
+        if (!forceRender && fingerprint === onlineState.lastRenderFingerprint) {
+          return;
+        }
+        onlineState.lastRenderFingerprint = fingerprint;
+
+        const isMajorTransition = prevPhase !== onlineState.phase || prevRound !== onlineState.currentRound;
+        routeByPhase(isMajorTransition);
       }
 
-      function routeByPhase() {
-        if (onlineState.phase === "waiting") {
-          renderWaitingRoom();
-          showScreen("screen-waiting");
-          return;
-        }
-        if (onlineState.phase === "final") {
-          renderFinalScreen();
-          showScreen("screen-final");
-          return;
-        }
-        showScreen("screen-game");
-        updateGameHeader();
-        renderPhase();
+      function routeByPhase(resetScrollOnScreenChange = false) {
+        preserveScroll(() => {
+          if (onlineState.phase === "waiting") {
+            renderWaitingRoom();
+            showScreen("screen-waiting", resetScrollOnScreenChange);
+            return;
+          }
+          if (onlineState.phase === "final") {
+            renderFinalScreen();
+            showScreen("screen-final", resetScrollOnScreenChange);
+            return;
+          }
+          showScreen("screen-game", resetScrollOnScreenChange);
+          updateGameHeader();
+          renderPhase();
+        });
       }
 
       function subscribeRoomRealtime(roomId) {
@@ -2804,17 +2864,17 @@
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
-            () => syncRoomFromDb()
+            () => syncRoomFromDb(false)
           )
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "players", filter: `room_id=eq.${roomId}` },
-            () => syncRoomFromDb()
+            () => syncRoomFromDb(false)
           )
           .subscribe();
 
         onlineState.pollTimer = setInterval(() => {
-          syncRoomFromDb();
+          syncRoomFromDb(false);
         }, 2500);
       }
 
@@ -2829,11 +2889,13 @@
         const modeLabel = s.mode === "target"
           ? `ターゲットモード（${s.parentRule === "fixed" ? "親固定" : "1問交代"}）`
           : "通常モード（朝までそれ正解）";
+        const genreLabel = GENRE_LABELS[s.genre] || GENRE_LABELS.all;
         const timerLabel = s.timerSec > 0 ? `${Math.floor(s.timerSec / 60)}分${s.timerSec % 60}秒` : "無制限";
 
         $("waiting-rule-list").innerHTML = `
           <li>ラウンド数: ${s.rounds}問</li>
           <li>モード: ${modeLabel}</li>
+          <li>ジャンル: ${genreLabel}</li>
           <li>頭文字: ${s.charMode === "manual" ? "ひらがな手動入力" : "完全ランダム"}</li>
           <li>タイマー: ${timerLabel}</li>
         `;
@@ -2864,7 +2926,7 @@
                   .eq("room_id", onlineState.roomId)
                   .eq("id", pl.id);
               }
-              await syncRoomFromDb();
+              await syncRoomFromDb(true);
             };
           }
           list.appendChild(li);
@@ -2908,7 +2970,8 @@
         }
         cleanupSubscriptions();
         clearSession();
-        showScreen("screen-top");
+        onlineState.lastRenderFingerprint = "";
+        showScreen("screen-top", true);
       };
 
       // =====================================================================
@@ -3003,7 +3066,7 @@
             .eq("id", onlineState.roomId);
         }
 
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
       }
 
       function pickNextQuestion(char) {
@@ -3091,7 +3154,7 @@
               updated_at: new Date().toISOString()
             })
             .eq("id", onlineState.roomId);
-          await syncRoomFromDb();
+          await syncRoomFromDb(true);
         }
       };
 
@@ -3106,7 +3169,7 @@
           .eq("id", onlineState.roomId);
         $("game-custom-question-input").value = "";
         $("game-custom-question-box").classList.add("hidden");
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
       };
 
       // オンライン「お題を変える」（ホストのみ・頭文字ごと引き直し・既存回答をリセット）
@@ -3135,7 +3198,7 @@
           })
           .eq("id", onlineState.roomId);
 
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
       };
 
       // オンライン「頭文字を変える」（ホストのみ・お題テンプレートを保ったまま平仮名だけ引き直し）
@@ -3166,7 +3229,7 @@
           })
           .eq("id", onlineState.roomId);
 
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
       };
 
       function renderStatusChips() {
@@ -3227,14 +3290,14 @@
           .eq("id", onlineState.playerId);
 
         $("my-answer-submitted-msg").classList.remove("hidden");
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
 
         if (onlineState.players.length > 0 && onlineState.players.every(p => p.status === "done")) {
           await supabaseClient
             .from("rooms")
             .update({ phase: "open_cards", updated_at: new Date().toISOString() })
             .eq("id", onlineState.roomId);
-          await syncRoomFromDb();
+          await syncRoomFromDb(true);
         }
       };
 
@@ -3314,7 +3377,6 @@
           } else {
             let judgeHtml = "";
             if (onlineState.phase === "judge") {
-              // 通常モードでは自分の回答にも投票可能。ターゲットモードでは親のみ選択可能。
               const canSelectThis = isTargetMode ? Boolean(me && me.isParent) : true;
               if (canSelectThis) {
                 const checked = onlineState.selectedVotes.has(p.id);
@@ -3376,7 +3438,6 @@
           $("judge-wait-msg").classList.add("hidden");
         }
 
-        // ホスト用：通常モードで全員の投票が揃う前でも現在の選択内容で締め切れるボタン
         const showForceJudge = onlineState.phase === "judge" && !isTargetMode && onlineState.isHost;
         $("host-force-judge-box").classList.toggle("hidden", !showForceJudge);
 
@@ -3398,14 +3459,14 @@
           .eq("room_id", onlineState.roomId)
           .eq("id", onlineState.playerId);
 
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
 
         if (onlineState.players.length > 0 && onlineState.players.every(p => p.opened)) {
           await supabaseClient
             .from("rooms")
             .update({ phase: "judge", updated_at: new Date().toISOString() })
             .eq("id", onlineState.roomId);
-          await syncRoomFromDb();
+          await syncRoomFromDb(true);
         }
       };
 
@@ -3424,7 +3485,7 @@
           .update({ phase: "judge", updated_at: new Date().toISOString() })
           .eq("id", onlineState.roomId);
 
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
       };
 
       $("answers-card-grid").onclick = async (e) => {
@@ -3442,12 +3503,17 @@
               think: Number(target.reactions.think || 0)
             };
             nextReactions[type] += 1;
+            target.reactions = nextReactions;
+            preserveScroll(() => {
+              const emoji = type === "clap" ? "👏" : type === "laugh" ? "😂" : "🤔";
+              reactBtn.textContent = `${emoji} ${nextReactions[type]}`;
+            });
             await supabaseClient
               .from("players")
               .update({ reactions: nextReactions })
               .eq("room_id", onlineState.roomId)
               .eq("id", pid);
-            await syncRoomFromDb();
+            await syncRoomFromDb(false);
           }
           return;
         }
@@ -3461,12 +3527,14 @@
             onlineState.selectedVotes.add(vid);
           }
           const votesArray = Array.from(onlineState.selectedVotes);
+          preserveScroll(() => {
+            renderCardsBoard();
+          });
           await supabaseClient
             .from("players")
             .update({ selected_votes: votesArray })
             .eq("room_id", onlineState.roomId)
             .eq("id", onlineState.playerId);
-          renderCardsBoard();
         }
       };
 
@@ -3512,7 +3580,7 @@
             .eq("room_id", onlineState.roomId)
             .eq("id", onlineState.playerId);
 
-          await syncRoomFromDb();
+          await syncRoomFromDb(true);
 
           const allVoted = onlineState.players.length > 0 && onlineState.players.every(p => p.status === "voted");
           if (allVoted) {
@@ -3526,7 +3594,7 @@
         if (!onlineState.isHost || !supabaseClient) return;
         const ok = await showConfirm("投票の締め切り", "現在選択されている票で投票を締め切り、結果発表へ進みますか？");
         if (!ok) return;
-        await syncRoomFromDb();
+        await syncRoomFromDb(false);
         const topIds = calculateNormalModeWinners();
         await finalizeRoundScoring(topIds);
       };
@@ -3574,7 +3642,7 @@
           })
           .eq("id", onlineState.roomId);
 
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
       }
 
       $("btn-next-round").onclick = async () => {
@@ -3584,7 +3652,7 @@
             .from("rooms")
             .update({ status: "finished", phase: "final", updated_at: new Date().toISOString() })
             .eq("id", onlineState.roomId);
-          await syncRoomFromDb();
+          await syncRoomFromDb(true);
         } else {
           await setupRoundInDb(onlineState.currentRound + 1, onlineState.history);
         }
@@ -3660,12 +3728,13 @@
             })
             .eq("id", onlineState.roomId);
         }
-        await syncRoomFromDb();
+        await syncRoomFromDb(true);
       };
 
       $("btn-final-to-top").onclick = () => {
         cleanupSubscriptions();
-        showScreen("screen-top");
+        onlineState.lastRenderFingerprint = "";
+        showScreen("screen-top", true);
       };
 
       // 初期化実行
