@@ -903,11 +903,20 @@
       background: #f8fafc;
       border-radius: 10px;
       border: 1.5px solid var(--border-color);
+      gap: 8px;
     }
 
     .member-item.is-parent {
       border-color: var(--accent);
       background: var(--accent-light);
+    }
+
+    .member-right-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .member-badges {
@@ -1421,10 +1430,18 @@
     .score-modal-list li {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       padding: 8px 12px;
       background: #f8fafc;
       border-radius: 8px;
       font-weight: 700;
+    }
+
+    .score-modal-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .howto-scroll {
@@ -2116,7 +2133,6 @@
         }
       }
 
-      // 現在のスクロール位置を保持したままDOM更新を実行するラッパー
       function preserveScroll(fn) {
         const prevX = window.scrollX;
         const prevY = window.scrollY;
@@ -2164,7 +2180,6 @@
         return pool.length > 0 ? pool : [{ genreName: "サンプル", text: "「{char}」から始まる、一番強そうな動物は？" }];
       }
 
-      // 表示中のお題文と頭文字からジャンル名＆元テンプレートを逆引きする
       function resolveQuestionMeta(questionText, currentChar) {
         if (!questionText) return { genreName: "未出題", template: "" };
         if (typeof QUESTION_DATA !== "undefined" && Array.isArray(QUESTION_DATA.genres)) {
@@ -2202,9 +2217,25 @@
       }
 
       // =====================================================================
-      // 2. トップ画面 ＆ セッション復帰確認
+      // 2. トップ画面 ＆ セッション・複数ルーム参加防止
       // =====================================================================
       const SESSION_KEY = "asakara_session_v1";
+      const CLIENT_ID_KEY = "asakara_client_id_v1";
+
+      function getOrCreateClientId() {
+        try {
+          let cid = localStorage.getItem(CLIENT_ID_KEY);
+          if (!cid) {
+            cid = "c_" + Math.random().toString(36).substring(2, 12) + "_" + Date.now().toString(36);
+            localStorage.setItem(CLIENT_ID_KEY, cid);
+          }
+          return cid;
+        } catch (e) {
+          return "c_" + Math.random().toString(36).substring(2, 12);
+        }
+      }
+
+      const CLIENT_ID = getOrCreateClientId();
 
       function saveSession() {
         if (!onlineState.roomId || !onlineState.playerId) return;
@@ -2212,13 +2243,32 @@
           roomId: onlineState.roomId,
           nickname: onlineState.nickname,
           isHost: onlineState.isHost,
-          playerId: onlineState.playerId
+          playerId: onlineState.playerId,
+          clientId: CLIENT_ID
         }));
       }
 
       function clearSession() {
         localStorage.removeItem(SESSION_KEY);
         $("reconnect-banner").classList.add("hidden");
+      }
+
+      // 同一ブラウザ・同一プレイヤーIDで別ルームにぶら下がっているレコードを整理（複数ルーム参加防止）
+      async function leaveAnyOtherRoomsForThisClient(keepRoomId = null, oldPlayerId = null) {
+        if (!supabaseClient) return;
+        try {
+          let query = supabaseClient.from("players").delete();
+          const ids = [CLIENT_ID, oldPlayerId, onlineState.playerId].filter(Boolean);
+          if (ids.length > 0) {
+            query = query.in("id", ids);
+          }
+          if (keepRoomId) {
+            query = query.neq("room_id", keepRoomId);
+          }
+          await query;
+        } catch (e) {
+          console.warn("leaveAnyOtherRoomsForThisClient warning:", e);
+        }
       }
 
       function checkSavedSession() {
@@ -2805,7 +2855,7 @@
       }
 
       function generatePlayerId() {
-        return "p_" + Math.random().toString(36).substring(2, 10) + "_" + Date.now().toString(36);
+        return CLIENT_ID;
       }
 
       function cleanupSubscriptions() {
@@ -2840,6 +2890,95 @@
         switchLobbyTab("join");
       }
 
+      function handleRemovedByHostReset() {
+        cleanupSubscriptions();
+        const savedNick = onlineState.nickname;
+        clearSession();
+        onlineState.roomId = "";
+        onlineState.playerId = "";
+        onlineState.isHost = false;
+        onlineState.players = [];
+        onlineState.history = [];
+        onlineState.phase = "waiting";
+        onlineState.lastRenderFingerprint = "";
+
+        alert("ホストによってルームから退出させられました。ロビーに戻ります（ルームIDがあれば再入室できます）。");
+        $("online-nickname").value = savedNick;
+        showScreen("screen-lobby", true);
+        switchLobbyTab("join");
+      }
+
+      // ホストによるプレイヤー削除処理（親は削除不可・再入室可）
+      async function removePlayerAsHost(targetPlayerId) {
+        if (!onlineState.isHost || !supabaseClient || !onlineState.roomId) return;
+        if (!targetPlayerId || targetPlayerId === onlineState.playerId) return;
+
+        const target = onlineState.players.find(p => p.id === targetPlayerId);
+        if (!target) return;
+
+        const isTargetMode = onlineState.settings.mode === "target";
+        if (isTargetMode && target.isParent) {
+          alert("ターゲットモードの「親」は削除できません。");
+          return;
+        }
+
+        const ok = await showConfirm(
+          "プレイヤーの削除",
+          `「${target.name}」さんをこのルームから削除しますか？（ルームIDがあれば再入室できます）`
+        );
+        if (!ok) return;
+
+        await supabaseClient
+          .from("players")
+          .delete()
+          .eq("room_id", onlineState.roomId)
+          .eq("id", targetPlayerId);
+
+        await syncRoomFromDb(true);
+        await advancePhaseIfRemainingMembersReady();
+      }
+
+      // プレイヤー削除後に残ったメンバーの進行状態を評価
+      async function advancePhaseIfRemainingMembersReady() {
+        if (!onlineState.isHost || !supabaseClient || !onlineState.roomId) return;
+        const remaining = onlineState.players;
+        if (remaining.length === 0) return;
+
+        if (onlineState.phase === "answer_input") {
+          const allDone = remaining.every(p => p.status === "done");
+          if (allDone) {
+            const resetTimerSettings = {
+              ...onlineState.settings,
+              ...buildInitialTimerFields(Number(onlineState.settings.timerSec || 0))
+            };
+            await supabaseClient
+              .from("rooms")
+              .update({
+                phase: "open_cards",
+                settings: resetTimerSettings,
+                updated_at: new Date().toISOString()
+              })
+              .eq("id", onlineState.roomId);
+            await syncRoomFromDb(true);
+          }
+        } else if (onlineState.phase === "open_cards") {
+          const allOpened = remaining.every(p => p.opened);
+          if (allOpened) {
+            await supabaseClient
+              .from("rooms")
+              .update({ phase: "judge", updated_at: new Date().toISOString() })
+              .eq("id", onlineState.roomId);
+            await syncRoomFromDb(true);
+          }
+        } else if (onlineState.phase === "judge" && onlineState.settings.mode !== "target") {
+          const allVoted = remaining.every(p => p.status === "voted");
+          if (allVoted) {
+            const topIds = calculateNormalModeWinners();
+            await finalizeRoundScoring(topIds);
+          }
+        }
+      }
+
       // ホストによるルーム削除共通処理
       async function deleteRoomAsHost(contextLabel = "ルーム削除") {
         if (!onlineState.isHost || !onlineState.roomId) return;
@@ -2853,7 +2992,6 @@
         cleanupSubscriptions();
 
         if (supabaseClient) {
-          // 1. まず全メンバーへ削除通知（status/phase更新）を送り、その後ルームを削除
           await supabaseClient
             .from("rooms")
             .update({
@@ -2920,8 +3058,14 @@
           ...buildInitialTimerFields(totalTimerSec)
         };
 
+        const oldPlayerId = onlineState.playerId;
         const roomId = generateRoomCode();
         const playerId = generatePlayerId();
+
+        // 複数ルーム参加を防ぐため、すでに参加中の別ルームがあれば先に退出
+        if (supabaseClient) {
+          await leaveAnyOtherRoomsForThisClient(roomId, oldPlayerId);
+        }
 
         onlineState.roomId = roomId;
         onlineState.nickname = nickname;
@@ -2966,7 +3110,9 @@
             return;
           }
 
-          const { error: pErr } = await supabaseClient.from("players").insert(onlineState.players[0]);
+          const { error: pErr } = await supabaseClient
+            .from("players")
+            .upsert(onlineState.players[0], { onConflict: "id" });
           if (pErr) {
             alert("参加者登録に失敗しました: " + pErr.message);
             return;
@@ -3007,24 +3153,31 @@
           return;
         }
 
+        const oldPlayerId = onlineState.playerId;
+        const playerId = generatePlayerId();
+
+        // 複数ルーム参加を防ぐため、別ルームのレコードは先に退出させる
+        await leaveAnyOtherRoomsForThisClient(roomId, oldPlayerId);
+
         const { data: existingPlayers } = await supabaseClient
           .from("players")
           .select("*")
           .eq("room_id", roomId);
 
-        const currentCount = (existingPlayers || []).length;
-        if (currentCount >= MAX_PLAYERS) {
+        const othersCount = (existingPlayers || []).filter(p => p.id !== playerId).length;
+        if (othersCount >= MAX_PLAYERS) {
           alert(`このルームは満員（最大${MAX_PLAYERS}人）です。`);
           return;
         }
 
-        const playerId = generatePlayerId();
+        const shouldBeParent = (roomData.phase === "waiting" && (roomData.settings?.mode === "target") && (roomData.settings?.parentRule === "fixed") && othersCount === 0);
+
         const newPlayer = {
           id: playerId,
           room_id: roomId,
           name: nickname,
           is_host: false,
-          is_parent: false,
+          is_parent: shouldBeParent,
           score: 0,
           answer_status: "typing",
           answer_text: "",
@@ -3033,7 +3186,9 @@
           selected_votes: []
         };
 
-        const { error: insErr } = await supabaseClient.from("players").insert(newPlayer);
+        const { error: insErr } = await supabaseClient
+          .from("players")
+          .upsert(newPlayer, { onConflict: "id" });
         if (insErr) {
           alert("ルーム参加に失敗しました: " + insErr.message);
           return;
@@ -3065,37 +3220,34 @@
           return;
         }
 
+        const playerId = generatePlayerId();
+        await leaveAnyOtherRoomsForThisClient(sessionData.roomId, sessionData.playerId);
+
         onlineState.roomId = sessionData.roomId;
         onlineState.nickname = sessionData.nickname;
         onlineState.isHost = Boolean(sessionData.isHost);
-        onlineState.playerId = sessionData.playerId;
+        onlineState.playerId = playerId;
         onlineState.lastRenderFingerprint = "";
 
-        const { data: existing } = await supabaseClient
-          .from("players")
-          .select("id")
-          .eq("room_id", sessionData.roomId)
-          .eq("id", sessionData.playerId);
-
-        if (!existing || existing.length === 0) {
-          const { data: allP } = await supabaseClient.from("players").select("id").eq("room_id", sessionData.roomId);
-          if ((allP || []).length < MAX_PLAYERS) {
-            await supabaseClient.from("players").insert({
-              id: sessionData.playerId,
-              room_id: sessionData.roomId,
-              name: sessionData.nickname,
-              is_host: Boolean(sessionData.isHost),
-              is_parent: false,
-              score: 0,
-              answer_status: "typing",
-              answer_text: "",
-              is_opened: false,
-              reactions: { clap: 0, laugh: 0, think: 0 },
-              selected_votes: []
-            });
-          }
+        const { data: allP } = await supabaseClient.from("players").select("id").eq("room_id", sessionData.roomId);
+        const othersCount = (allP || []).filter(p => p.id !== playerId).length;
+        if (othersCount < MAX_PLAYERS) {
+          await supabaseClient.from("players").upsert({
+            id: playerId,
+            room_id: sessionData.roomId,
+            name: sessionData.nickname,
+            is_host: Boolean(sessionData.isHost),
+            is_parent: false,
+            score: 0,
+            answer_status: "typing",
+            answer_text: "",
+            is_opened: false,
+            reactions: { clap: 0, laugh: 0, think: 0 },
+            selected_votes: []
+          }, { onConflict: "id" });
         }
 
+        saveSession();
         subscribeRoomRealtime(sessionData.roomId);
         await syncRoomFromDb(true);
       }
@@ -3121,19 +3273,7 @@
           .eq("room_id", onlineState.roomId)
           .order("joined_at", { ascending: true });
 
-        const prevPhase = onlineState.phase;
-        const prevRound = onlineState.currentRound;
-        const prevQuestion = onlineState.currentQuestion;
-        const prevChar = onlineState.currentChar;
-
-        onlineState.settings = { ...onlineState.settings, ...(room.settings || {}) };
-        onlineState.currentRound = room.current_round || 1;
-        onlineState.phase = room.phase || "waiting";
-        onlineState.currentChar = room.current_char || "あ";
-        onlineState.currentQuestion = room.current_question || "";
-        onlineState.usedQuestionTexts = new Set(room.used_questions || []);
-        onlineState.history = room.history || [];
-        onlineState.players = (players || []).map(p => ({
+        const mappedPlayers = (players || []).map(p => ({
           id: p.id,
           name: p.name,
           isHost: Boolean(p.is_host),
@@ -3146,7 +3286,27 @@
           selectedVotes: Array.isArray(p.selected_votes) ? p.selected_votes : []
         }));
 
-        const me = onlineState.players.find(p => p.id === onlineState.playerId);
+        // 自分が既にルームに参加していたあとでホストに削除された場合
+        const me = mappedPlayers.find(p => p.id === onlineState.playerId);
+        if (!me && onlineState.lastRenderFingerprint !== "") {
+          handleRemovedByHostReset();
+          return;
+        }
+
+        const prevPhase = onlineState.phase;
+        const prevRound = onlineState.currentRound;
+        const prevQuestion = onlineState.currentQuestion;
+        const prevChar = onlineState.currentChar;
+
+        onlineState.settings = { ...onlineState.settings, ...(room.settings || {}) };
+        onlineState.currentRound = room.current_round || 1;
+        onlineState.phase = room.phase || "waiting";
+        onlineState.currentChar = room.current_char || "あ";
+        onlineState.currentQuestion = room.current_question || "";
+        onlineState.usedQuestionTexts = new Set(room.used_questions || []);
+        onlineState.history = room.history || [];
+        onlineState.players = mappedPlayers;
+
         if (me) {
           onlineState.isHost = me.isHost;
           if (onlineState.phase === "judge") {
@@ -3236,7 +3396,7 @@
       }
 
       // =====================================================================
-      // 5. 待機ルーム ＆ QRコード・招待コピー
+      // 5. 待機ルーム ＆ QRコード・招待コピー・ホストのプレイヤー削除
       // =====================================================================
       function renderWaitingRoom() {
         $("waiting-room-id").textContent = onlineState.roomId;
@@ -3265,16 +3425,27 @@
         onlineState.players.forEach(p => {
           const li = document.createElement("li");
           li.className = "member-item" + (s.mode === "target" && p.isParent ? " is-parent" : "");
+
+          const canRemove = onlineState.isHost && p.id !== onlineState.playerId && !(s.mode === "target" && p.isParent);
+          const removeBtnHtml = canRemove
+            ? `<button type="button" class="btn btn-danger-outline btn-xs" data-remove-player-id="${escapeHtml(p.id)}">削除</button>`
+            : "";
+
           li.innerHTML = `
             <span><strong>${escapeHtml(p.name)}</strong></span>
-            <div class="member-badges">
-              ${p.isHost ? '<span class="tag-host">👑 ホスト</span>' : ""}
-              ${s.mode === "target" && p.isParent ? '<span class="tag-parent">🎯 親</span>' : ""}
+            <div class="member-right-group">
+              <div class="member-badges">
+                ${p.isHost ? '<span class="tag-host">👑 ホスト</span>' : ""}
+                ${s.mode === "target" && p.isParent ? '<span class="tag-parent">🎯 親</span>' : ""}
+              </div>
+              ${removeBtnHtml}
             </div>
           `;
+
           if (isFixedTarget && onlineState.isHost) {
             li.style.cursor = "pointer";
-            li.onclick = async () => {
+            li.onclick = async (e) => {
+              if (e.target.closest("[data-remove-player-id]")) return;
               if (!supabaseClient) return;
               for (const pl of onlineState.players) {
                 await supabaseClient
@@ -3293,6 +3464,12 @@
         $("btn-start-game").classList.toggle("hidden", !onlineState.isHost);
         $("waiting-guest-msg").classList.toggle("hidden", onlineState.isHost);
       }
+
+      $("waiting-member-list").onclick = async (e) => {
+        const btn = e.target.closest("[data-remove-player-id]");
+        if (!btn) return;
+        await removePlayerAsHost(btn.dataset.removePlayerId);
+      };
 
       $("btn-copy-invite").onclick = () => {
         const url = `${location.origin}${location.pathname}?room=${onlineState.roomId}`;
@@ -3680,7 +3857,6 @@
         }
       };
 
-      // 各カードに投票したプレイヤー名の配列を取得する
       function getVotersForCard(targetPlayerId) {
         const voters = [];
         onlineState.players.forEach(voter => {
@@ -3780,7 +3956,6 @@
               }
             }
 
-            // 結果発表フェーズ：投票者の確認表示
             let votersHtml = "";
             if (onlineState.phase === "round_result") {
               const voters = getVotersForCard(p.id);
@@ -4101,17 +4276,43 @@
         }
       };
 
-      $("btn-open-scoreboard").onclick = () => {
+      function renderScoreboardModalList() {
         const list = $("modal-score-list");
         list.innerHTML = "";
         const sorted = [...onlineState.players].sort((a, b) => b.score - a.score);
+        const isTargetMode = onlineState.settings.mode === "target";
+
         sorted.forEach((p, idx) => {
           const li = document.createElement("li");
-          li.innerHTML = `<span>${idx + 1}位：${escapeHtml(p.name)}</span><strong>${p.score} pt</strong>`;
+          const canRemove = onlineState.isHost && p.id !== onlineState.playerId && !(isTargetMode && p.isParent);
+          const removeBtnHtml = canRemove
+            ? `<button type="button" class="btn btn-danger-outline btn-xs" data-remove-player-id="${escapeHtml(p.id)}">削除</button>`
+            : "";
+
+          li.innerHTML = `
+            <span>${idx + 1}位：${escapeHtml(p.name)}${isTargetMode && p.isParent ? " 🎯" : ""}</span>
+            <div class="score-modal-right">
+              <strong>${p.score} pt</strong>
+              ${removeBtnHtml}
+            </div>
+          `;
           list.appendChild(li);
         });
+      }
+
+      $("btn-open-scoreboard").onclick = () => {
+        renderScoreboardModalList();
         $("modal-scoreboard").classList.remove("hidden");
       };
+
+      $("modal-score-list").onclick = async (e) => {
+        const btn = e.target.closest("[data-remove-player-id]");
+        if (!btn) return;
+        const pid = btn.dataset.removePlayerId;
+        $("modal-scoreboard").classList.add("hidden");
+        await removePlayerAsHost(pid);
+      };
+
       $("btn-close-scoreboard").onclick = () => $("modal-scoreboard").classList.add("hidden");
 
       // =====================================================================
