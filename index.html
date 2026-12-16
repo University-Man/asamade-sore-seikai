@@ -3146,7 +3146,7 @@
           .from("rooms")
           .select("*")
           .eq("id", roomId)
-          .single();
+          .maybeSingle();
 
         if (rErr || !roomData || roomData.status === "deleted" || roomData.phase === "deleted") {
           alert("該当するルームが見つかりませんでした。ルームIDをご確認ください。");
@@ -3212,7 +3212,7 @@
           .from("rooms")
           .select("*")
           .eq("id", sessionData.roomId)
-          .single();
+          .maybeSingle();
 
         if (!roomData || roomData.status === "deleted" || roomData.phase === "deleted") {
           alert("前回のルームは削除されたか存在しません。");
@@ -3260,7 +3260,7 @@
           .from("rooms")
           .select("*")
           .eq("id", onlineState.roomId)
-          .single();
+          .maybeSingle();
 
         if (roomErr || !room || room.status === "deleted" || room.phase === "deleted") {
           handleRoomDeletedReset(true);
@@ -4165,19 +4165,20 @@
         const me = onlineState.players.find(p => p.id === onlineState.playerId);
 
         if (isTargetMode && me && me.isParent) {
+          const chosenIds = Array.from(onlineState.selectedVotes);
+
           await supabaseClient
             .from("players")
             .update({
-              selected_votes: Array.from(onlineState.selectedVotes),
+              selected_votes: chosenIds,
               answer_status: "voted"
             })
             .eq("room_id", onlineState.roomId)
             .eq("id", onlineState.playerId);
 
           await syncRoomFromDb(true);
-          if (onlineState.isHost) {
-            await finalizeRoundScoring(Array.from(onlineState.selectedVotes));
-          }
+          await finalizeRoundScoring(chosenIds);
+        }
         } else {
           await supabaseClient
             .from("players")
@@ -4208,13 +4209,13 @@
       };
 
       async function finalizeRoundScoring(winnerIdList) {
-        if (!supabaseClient || !onlineState.isHost || onlineState.isFinalizingRound) return;
-        onlineState.isFinalizingRound = true;
-        try {
-          await syncRoomFromDb(false);
-          if (onlineState.phase === "round_result" && onlineState.history.some(h => h.round === onlineState.currentRound)) {
-            return;
-          }
+          if (!supabaseClient || onlineState.isFinalizingRound) return;
+          onlineState.isFinalizingRound = true;
+          try {
+            await syncRoomFromDb(false);
+            if (onlineState.phase === "round_result" && onlineState.history.some(h => h.round === onlineState.currentRound)) {
+              return;
+            }
 
           const isTargetMode = onlineState.settings.mode === "target";
           const winnerSet = new Set(winnerIdList);
